@@ -5,6 +5,7 @@ import { AcaCiclosRepository } from './aca-ciclos.repository';
 @Injectable({ providedIn: 'root' })
 export class AcaCiclosService {
     constructor(private repo: AcaCiclosRepository) {}
+    facultadesOfertaAdmision() { return this.repo.facultadesOfertaAdmision(); }
     ofertaAdmision(id: number, sede: number) { return this.repo.ofertaAdmision(id, sede); }
     guardarOfertaAdmision(model: OfertaAdmisionInput) { return this.repo.guardarOfertaAdmision(model); }
     areas() { return this.repo.areas(); }

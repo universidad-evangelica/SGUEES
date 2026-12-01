@@ -13,6 +13,8 @@ namespace sguees.Controllers
     {
         private readonly IACA_CICLOSService repo;
         public ACA_CICLOSController(IACA_CICLOSService repo) { this.repo = repo; }
+        [HttpGet("FacultadesOfertaAdmision"), Authorize(Policy = "/aca-oferta-nuevo-ingreso|R")]
+        public Task<CResult> FacultadesOfertaAdmision() => repo.FacultadesOfertaAdmision(Empresa);
         [HttpGet("OfertaAdmision"), Authorize(Policy = "/aca-oferta-nuevo-ingreso|R")]
         public Task<CResult> OfertaAdmision(int CORR_CICLO_ACADEMICO, int CORR_SEDE) => repo.OfertaAdmision(Empresa, CORR_CICLO_ACADEMICO, CORR_SEDE);
         [HttpPut("OfertaAdmision"), Authorize(Policy = "/aca-oferta-nuevo-ingreso|U")]

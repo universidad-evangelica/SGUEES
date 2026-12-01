@@ -28,6 +28,8 @@ namespace sguees.Repositories
             catch (SqlException ex) when (ex.Number == 51009) { return Error(ex.Message, ex.Number); }
             catch (Exception ex) { return Error(ex.Message); }
         }
+        public Task<CResult> FacultadesOfertaAdmision(int empresa) => Read<ACA_ADMISION_OFERTA_FACULTADView>(
+            "PRAL_DATA_ACA_ADMISION_OFERTA_FACULTADES", P("@empresa", DbType.Int32, empresa));
         public Task<CResult> OfertaAdmision(int empresa, int id, int sede) => Read<ACA_ADMISION_OFERTAView>("PRAL_DATA_ACA_ADMISION_OFERTA",
             P("@empresa", DbType.Int32, empresa), P("@id", DbType.Int32, id), P("@sede", DbType.Int32, sede));
         public async Task<CResult> GuardarOfertaAdmision(int empresa, ACA_ADMISION_OFERTAInput input, string user, string station)

@@ -10,12 +10,19 @@ export class AcaOfertaAdmisionComponent implements OnInit, OnDestroy {
  @Input() ciclo!: { CORR_CICLO_ACADEMICO: number; CORR_AREA_ACADEMICA: number; ANIO: number; NUMERO_PERIODO: number; ESTADO: string; FECHA_INICIO_INSCRIPCION: string; FECHA_FIN_INSCRIPCION: string };
  @Input() sedes: { CORR_SEDE: number; NOMBRE_SEDE: string; ACTIVO: boolean }[] = [];
  @Input() puedeEditar = false;
+ @Input() facultadFiltro: number | null = null;
+ @Input() sedeInicial = 0;
  sedeId=0; facultadId=0; publicarEnAdmision=false;usaPeriodosVigentes=false;
  carreras: OfertaAdmisionCarrera[]=[]; facultades: {id:number;nombre:string}[]=[];
  filas: OfertaAdmisionFila[]=[]; cargando=false; pendiente=false; guardado=false; conflicto=false; mensaje='';
  private secuencia=0;
  constructor(private service: AcaCiclosService) {}
- ngOnInit(): void { this.sedeId=this.sedes.find(s=>s.ACTIVO)?.CORR_SEDE ?? 0; this.cargar(); }
+ ngOnInit(): void {
+   this.facultadId=this.facultadFiltro ?? 0;
+   this.sedeId=this.sedes.find(s=>s.ACTIVO && s.CORR_SEDE===this.sedeInicial)?.CORR_SEDE
+     ?? this.sedes.find(s=>s.ACTIVO)?.CORR_SEDE ?? 0;
+   this.cargar();
+ }
  ngOnDestroy(): void { this.secuencia++; }
  get sedesActivas() { return this.sedes.filter(s=>s.ACTIVO); }
  visibles: OfertaAdmisionCarrera[]=[];
@@ -31,7 +38,7 @@ export class AcaOfertaAdmisionComponent implements OnInit, OnDestroy {
  async cambiarSede(id: string): Promise<void> {
    if (Number(id)===this.sedeId) return;
    if (this.pendiente && !await confirm('Se descartarán los cambios sin guardar. ¿Desea cambiar de sede?', 'Cambiar sede')) return;
-   this.sedeId=Number(id); this.facultadId=0; this.cargar();
+   this.sedeId=Number(id); this.facultadId=this.facultadFiltro ?? 0; this.cargar();
  }
  async actualizar(): Promise<void> {
    if (this.pendiente && !await confirm('Se descartarán los cambios sin guardar. ¿Desea actualizar?', 'Actualizar oferta')) return;

@@ -7,6 +7,7 @@ import { environment } from 'src/environments/environment';
 @Injectable({ providedIn: 'root' })
 export class AcaCiclosRepository {
     constructor(private data: CData) {}
+    facultadesOfertaAdmision() { return this.data.Get('ACA_CICLOS', 'FacultadesOfertaAdmision', [], environment.UrlGENERALAPI); }
     ofertaAdmision(id: number, sede: number) {
         return this.data.Get('ACA_CICLOS', 'OfertaAdmision', [{ Parameter: 'CORR_CICLO_ACADEMICO', Value: id },
             { Parameter: 'CORR_SEDE', Value: sede }], environment.UrlGENERALAPI);
