@@ -65,5 +65,12 @@ namespace sguees.Services
 			p.Add(new CParameter() {ParameterName="USAR_COMPRAS",Value=xWhere.USAR_COMPRAS,DbType=System.Data.DbType.Int32});
 			return await _repo.GetAllLookUpAsync(p);
 		}
+
+		public async Task<CResult> GetTipoDocumentosPagoAsync(GEN_TIPO_DOCUMENTOParam xWhere)
+		{
+			var p = new List<CParameter>();
+			p.Add(new CParameter() {ParameterName="CORR_EMPRESA",Value=xWhere.CORR_EMPRESA,DbType=System.Data.DbType.Int32});
+			return await _repo.GetAllLookUpAsync(p);
+		}
 	}
 }

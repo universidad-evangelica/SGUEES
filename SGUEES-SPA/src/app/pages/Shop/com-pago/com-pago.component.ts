@@ -9,12 +9,27 @@ import { CBaseComponent } from 'src/app/FxAPI/CBaseComponent.component';
 import { NotifyType } from 'src/app/shared/models/NotifyType';
 import { UpdateType } from 'src/app/shared/models/UpdateType.enum';
 import { AppInfoService } from 'src/app/shared/services/app-info.service';
-import { IParam } from 'src/app/FxAPI/IParam';
 import { ComPago } from './models/com-pago';
 import { ComPagoService } from './com-pago.service';
 import { ComPagoDeta } from './com-pago-deta/models/com-pago-deta';
 import { ComPagoConta } from './com-pago-conta/models/com-pago-conta';
 import { ComPagoArchivo } from './com-pago-archivo/models/com-pago-archivo';
+
+const NOMBRES_MES = [
+	'',
+	'Enero',
+	'Febrero',
+	'Marzo',
+	'Abril',
+	'Mayo',
+	'Junio',
+	'Julio',
+	'Agosto',
+	'Septiembre',
+	'Octubre',
+	'Noviembre',
+	'Diciembre',
+];
 
 @Component({
 	standalone: false,
@@ -24,6 +39,7 @@ import { ComPagoArchivo } from './com-pago-archivo/models/com-pago-archivo';
 })
 export class ComPagoComponent extends CBaseComponent implements OnInit {
 	@ViewChild('gridDetalle', { static: false }) gridDetalle!: DxDataGridComponent;
+	@ViewChild('gridPendientes', { static: false }) gridPendientes!: DxDataGridComponent;
 
 	//#region <Declarando Variables>
 	protected override etiquetaRegistro = 'el pago';
@@ -32,8 +48,9 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 	vFECHA_FINAL: any;
 	IndexTab = 0;
 
-	mCORR_TIPO_DOC: any[] = [];
+	mCORR_TIPO_MOVIMIENTO: any[] = [];
 	mCORR_PROVEEDOR: any[] = [];
+	claseMovimiento = '';
 	mESTADO_PAGO: any[] = [
 		{ Key: 'DI', Value: 'DIGITADO' },
 		{ Key: 'AP', Value: 'APLICADO' },
@@ -67,6 +84,10 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 		{ dataField: 'CORR_TIPO_CHEQUE', caption: 'Código', width: 80 },
 		{ dataField: 'NOMBRE_TIPO_CHEQUE', caption: 'Tipo Cheque', width: 260 },
 	];
+	tipoMovimientoLookupColumns = [
+		{ dataField: 'NOMBRE_TIPO_MOVIMIENTO', caption: 'Tipo movimiento', width: 260 },
+		{ dataField: 'NOMBRE_CLASE_MOVIMIENTO', caption: 'Clase', width: 180 },
+	];
 	// #endregion
 
 	constructor(
@@ -84,10 +105,11 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 		this.columns = this.service.getColumns();
 		this.summary = this.service.getSummary();
 		this.items = this.service.getItems();
-		this.selectedLookUpCORR_TIPO_DOC = this.selectedLookUpCORR_TIPO_DOC.bind(this);
+		this.enlazarEventosFormulario();
 		this.selectedLookUpCORR_PROVEEDOR = this.selectedLookUpCORR_PROVEEDOR.bind(this);
 		this.selectedLookUpCORR_CUENTA_BANCO = this.selectedLookUpCORR_CUENTA_BANCO.bind(this);
 		this.selectedLookUpCORR_TIPO_CHEQUE = this.selectedLookUpCORR_TIPO_CHEQUE.bind(this);
+		this.selectedLookUpCORR_TIPO_MOVIMIENTO = this.selectedLookUpCORR_TIPO_MOVIMIENTO.bind(this);
 		this.guardarPendientesPopup = this.guardarPendientesPopup.bind(this);
 		this.hidePendientesPopup = this.hidePendientesPopup.bind(this);
 		this.guardarArchivoPopup = this.guardarArchivoPopup.bind(this);
@@ -109,25 +131,10 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 
 	//#region <Manejo de Combos>
 	llenaComboBox() {
-		this.getCORR_TIPO_DOC();
 		this.getCORR_PROVEEDOR();
 		this.getCORR_CUENTA_BANCO();
 		this.getCORR_TIPO_CHEQUE();
-	}
-
-	getCORR_TIPO_DOC() {
-		const xWhere: IParam[] = [{ Parameter: 'USAR_COMPRAS', Value: true }];
-		this.appInfoService
-			.getLookUp('COM_PAGO', 'GEN_TIPO_DOCUMENTO', 'GetCORR_TIPO_DOC', xWhere, environment.UrlGENERALAPI)
-			.pipe(take(1))
-			.subscribe({
-				next: (response: any) => {
-					if (response.Result) {
-						this.mCORR_TIPO_DOC = response.Data;
-					}
-				},
-				error: (error: any) => this.notifyFx(error, NotifyType.Error),
-			});
+		this.getCORR_TIPO_MOVIMIENTO();
 	}
 
 	getCORR_PROVEEDOR() {
@@ -171,6 +178,21 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 				error: (error: any) => this.notifyFx(error, NotifyType.Error),
 			});
 	}
+
+	getCORR_TIPO_MOVIMIENTO() {
+		this.appInfoService
+			.getLookUp('COM_PAGO', 'BAN_TIPO_MOVI_BANCARIO', 'GetCORR_TIPO_MOVIMIENTO', undefined, environment.UrlCONTAAPI)
+			.pipe(take(1))
+			.subscribe({
+				next: (response: any) => {
+					if (response.Result) {
+						this.mCORR_TIPO_MOVIMIENTO = response.Data || [];
+						this.sincronizarClaseMovimiento();
+					}
+				},
+				error: (error: any) => this.notifyFx(error, NotifyType.Error),
+			});
+	}
 	// #endregion
 
 	//#region <Metodos Mtto>
@@ -202,6 +224,7 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 			CORR_TIPO_DOC: 0,
 			FECHA_SOLICITUD: today,
 			FECHA_PAGO: today,
+			NOMBRE_MES: this.nombreMes(this.appInfoService.toMonth(today)),
 			CORR_PROVEEDOR: 0,
 			CORR_TIPO_CHEQUE: null,
 			CORR_CUENTA_BANCO: null,
@@ -230,8 +253,10 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 		super.nuevo();
 		this.mCOM_PAGO_DETA = [];
 		this.mCOM_PAGO_CONTA = [];
+		this.claseMovimiento = '';
 		this.readOnly = false;
 		this.refrescarBotones();
+		setTimeout(() => this.aplicarVisibilidadFormaPago());
 	}
 
 	override editarClick(e: any): void {
@@ -239,6 +264,7 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 		super.editarClick(e);
 		this.consultarDetalle();
 		this.consultarConta();
+		this.sincronizarClaseMovimiento();
 		this.refrescarBotones();
 		if (!this.pagoEditable()) {
 			setTimeout(() => this.bloquear());
@@ -249,6 +275,7 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 		super.rowDblClick(e);
 		this.consultarDetalle();
 		this.consultarConta();
+		this.sincronizarClaseMovimiento();
 		this.refrescarBotones();
 		if (!this.pagoEditable()) {
 			setTimeout(() => this.bloquear());
@@ -272,7 +299,7 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 				next: (response: any) => {
 					this.loadingVisible = false;
 					if (response.Result) {
-						this.models = response.Data;
+						this.models = (response.Data || []).map((row: ComPago) => this.normalizarPago(row));
 					}
 				},
 				error: (error: any) => {
@@ -283,7 +310,8 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 	}
 
 	guardar(xTieneDetalle?: Function, data?: any): void {
-		if (!this.service.esValido(this.model, this.notifyFx.bind(this))) {
+		this.prepararPago();
+		if (!this.service.esValido(this.model, this.notifyFx.bind(this), this.claseMovimiento)) {
 			return;
 		}
 
@@ -296,8 +324,9 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 					next: (response: any) => {
 						this.loadingVisible = false;
 						if (response.Result && response.ErrorCode === 0) {
-							this.models.push(response.Data);
-							this.model = response.Data;
+							const pago = this.normalizarPago(response.Data);
+							this.models.push(pago);
+							this.model = pago;
 							if (xTieneDetalle) {
 								this.AsignaStatus(UpdateType.Update);
 								data.CORR_PAGO = response.Data.CORR_PAGO;
@@ -326,7 +355,9 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 					next: (response: any) => {
 						this.loadingVisible = false;
 						if (response.Result && response.ErrorCode === 0) {
-							this.model = response.Data;
+							const pago = this.normalizarPago(response.Data);
+							this.model = pago;
+							response.Data = pago;
 							const vIndex = this.models.findIndex(
 								(item: any) =>
 									item.ANIO_PERIODO === response.Data.ANIO_PERIODO &&
@@ -356,7 +387,8 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 			onSuccess();
 			return;
 		}
-		if (!this.service.esValido(this.model, this.notifyFx.bind(this))) {
+		this.prepararPago();
+		if (!this.service.esValido(this.model, this.notifyFx.bind(this), this.claseMovimiento)) {
 			onCancel();
 			return;
 		}
@@ -368,8 +400,9 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 				next: (response: any) => {
 					this.loadingVisible = false;
 					if (response.Result) {
-						this.models.push(response.Data);
-						this.model = response.Data;
+						const pago = this.normalizarPago(response.Data);
+						this.models.push(pago);
+						this.model = pago;
 						this.modelUpdate = this.fillData(this.model);
 						this.AsignaStatus(UpdateType.Update);
 						this.getPermisos(this.appInfoService.getPermiso(this.urlOpcion));
@@ -458,21 +491,22 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 
 	override bloquear(): void {
 		const fields = [
+			'ANIO_PERIODO',
+			'NOMBRE_MES',
 			'CORR_PAGO',
 			'ESTADO_PAGO',
-			'FECHA_SOLICITUD',
-			'FECHA_PAGO',
-			'CORR_TIPO_DOC',
 			'CORR_PROVEEDOR',
 			'NOMBRE_BENEFICIARIO',
-			'CORR_CUENTA_BANCO',
-			'CORR_TIPO_CHEQUE',
+			'FECHA_PAGO',
 			'MONTO_PAGO',
-			'PAGADO_CAJA_CHICA',
-			'CORR_TIENDA',
-			'CORR_CAJA',
-			'CORR_ARCHIVO',
 			'NOMBRE_PARTIDA',
+			'ANIO_PERIODO_CHEQUE',
+			'MES_PERIODO_CHEQUE',
+			'CORR_DOCUMENTO_CHEQUE',
+			'PAGADO_CAJA_CHICA',
+			'CORR_TIPO_MOVIMIENTO',
+			'CORR_TIPO_CHEQUE',
+			'CORR_CUENTA_BANCO',
 		];
 		fields.forEach((f) => this.dataForm?.instance?.getEditor(f)?.option('readOnly', true));
 		this.readOnly = true;
@@ -484,7 +518,7 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 
 	override setFocus() {
 		setTimeout(() => {
-			this.dataForm?.instance?.getEditor('CORR_TIPO_DOC')?.focus();
+			this.dataForm?.instance?.getEditor('CORR_PROVEEDOR')?.focus();
 		});
 	}
 
@@ -622,6 +656,7 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 			this.consultar();
 			return;
 		}
+		data = this.normalizarPago(data);
 		this.model = data;
 		const vIndex = this.models.findIndex(
 			(item: any) =>
@@ -633,6 +668,7 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 			this.models[vIndex] = data;
 		}
 		this.refrescarBotones();
+		this.sincronizarClaseMovimiento();
 		if (!this.pagoEditable()) {
 			setTimeout(() => this.bloquear());
 		}
@@ -732,23 +768,41 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 	}
 
 	guardarPendientesPopup() {
+		const grid = this.gridPendientes?.instance;
+		const continuar = () => this.insertarPendientesSeleccionados();
+		if (grid?.hasEditData()) {
+			grid.saveEditData().then(continuar);
+			return;
+		}
+		continuar();
+	}
+
+	private insertarPendientesSeleccionados() {
 		const seleccionados = (this.mCOM_PAGO_PENDIENTES || []).filter((x) => x.SELECCION);
 		if (!seleccionados.length) {
 			this.notifyFx('Debe seleccionar al menos un documento.', NotifyType.Warning);
 			return;
 		}
 
-		let pendientes = seleccionados.length;
-		seleccionados.forEach((doc) => {
+		const insertar = (index: number) => {
+			if (index >= seleccionados.length) {
+				this.loadingVisible = false;
+				this.popupVisiblePendientes = false;
+				this.consultarDetalle();
+				this.consultarConta();
+				this.cargarBeneficiario();
+				return;
+			}
+			const doc = seleccionados[index];
 			const payload: any = {
 				CORR_EMPRESA: this.model.CORR_EMPRESA,
 				ANIO_PERIODO: this.model.ANIO_PERIODO,
 				MES_PERIODO: this.model.MES_PERIODO,
 				CORR_PAGO: this.model.CORR_PAGO,
 				CORR_DETA: 0,
-				ANIO_PERIODO_COM: doc.ANIO_PERIODO_COM ?? doc.ANIO_PERIODO,
-				MES_PERIODO_COM: doc.MES_PERIODO_COM ?? doc.MES_PERIODO,
-				CORR_DOCUMENTO_COM: doc.CORR_DOCUMENTO_COM ?? doc.CORR_DOCUMENTO,
+				ANIO_PERIODO_COM: Number(doc.ANIO_PERIODO_COM) || Number(doc.ANIO_PERIODO) || 0,
+				MES_PERIODO_COM: Number(doc.MES_PERIODO_COM) || Number(doc.MES_PERIODO) || 0,
+				CORR_DOCUMENTO_COM: Number(doc.CORR_DOCUMENTO_COM) || Number(doc.CORR_DOCUMENTO) || 0,
 				MONTO_DOCUMENTO: doc.TOTAL_DOCUMENTO ?? doc.MONTO_DOCUMENTO ?? 0,
 				MONTO_INICIAL: doc.SALDO_DOCUMENTO ?? doc.MONTO_INICIAL ?? 0,
 				MONTO_PAGO: doc.SALDO_DOCUMENTO ?? doc.MONTO_PAGO ?? 0,
@@ -761,26 +815,20 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 				.pipe(take(1))
 				.subscribe({
 					next: (response: any) => {
-						pendientes--;
 						if (!response.Result) {
 							this.notifyFx(response.ErrorMessage, NotifyType.Error);
 						}
-						if (pendientes <= 0) {
-							this.popupVisiblePendientes = false;
-							this.consultarDetalle();
-							this.cargarBeneficiario();
-						}
+						insertar(index + 1);
 					},
 					error: (error: any) => {
-						pendientes--;
 						this.notifyFx(error, NotifyType.Error);
-						if (pendientes <= 0) {
-							this.popupVisiblePendientes = false;
-							this.consultarDetalle();
-						}
+						insertar(index + 1);
 					},
 				});
-		});
+		};
+
+		this.loadingVisible = true;
+		insertar(0);
 	}
 
 	detalleRowUpdating(e: any) {
@@ -797,6 +845,7 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 					next: (response: any) => {
 						if (response.Result) {
 							this.consultarDetalle();
+							this.consultarConta();
 							resolve(false);
 						} else {
 							this.notifyFx(response.ErrorMessage, NotifyType.Error);
@@ -825,6 +874,7 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 						if (response.Result) {
 							this.notifyFx('Línea eliminada con éxito!', NotifyType.Success);
 							this.consultarDetalle();
+							this.consultarConta();
 							resolve(false);
 						} else {
 							this.notifyFx(response.ErrorMessage, NotifyType.Error);
@@ -1055,10 +1105,6 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 		return vRow[0].Key;
 	}
 
-	selectedLookUpCORR_TIPO_DOC(vRow: any): any {
-		return vRow[0].CORR_TIPO_DOC;
-	}
-
 	selectedLookUpCORR_PROVEEDOR(vRow: any): any {
 		const row = vRow?.[0];
 		if (!row) {
@@ -1079,11 +1125,103 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 		return vRow?.[0]?.CORR_TIPO_CHEQUE;
 	}
 
+	selectedLookUpCORR_TIPO_MOVIMIENTO(vRow: any): any {
+		const row = vRow?.[0];
+		this.claseMovimiento = row?.CLASE_MOVIMIENTO ?? '';
+		if (this.claseMovimiento !== 'CHQ' && this.model) {
+			this.model.CORR_TIPO_CHEQUE = null;
+		}
+		this.aplicarVisibilidadFormaPago();
+		return row?.CORR_TIPO_MOVIMIENTO ?? null;
+	}
+
+	alCambiarFechaPago(): void {
+		if (!this.model?.FECHA_PAGO) {
+			return;
+		}
+		this.model.FECHA_SOLICITUD = this.model.FECHA_PAGO;
+		if (!this.hasPagoKeys()) {
+			const fecha = new Date(this.model.FECHA_PAGO);
+			if (!isNaN(fecha.getTime())) {
+				this.model.ANIO_PERIODO = fecha.getFullYear();
+				this.model.MES_PERIODO = fecha.getMonth() + 1;
+				this.model.NOMBRE_MES = this.nombreMes(this.model.MES_PERIODO);
+			}
+		}
+	}
+
+	alCambiarCajaChica(): void {
+		if (this.model?.PAGADO_CAJA_CHICA) {
+			this.claseMovimiento = '';
+		} else {
+			this.sincronizarClaseMovimiento();
+		}
+		this.aplicarVisibilidadFormaPago();
+	}
+
+	private prepararPago(): void {
+		if (!this.model) {
+			return;
+		}
+		this.model.FECHA_SOLICITUD = this.model.FECHA_PAGO;
+		this.model.NOMBRE_PARTIDA = this.model.NOMBRE_PARTIDA || '';
+		this.model.GENERA_MOVIMIENTO_BANCARIO = !this.model.PAGADO_CAJA_CHICA;
+		this.alCambiarFechaPago();
+	}
+
+	private normalizarPago(row: ComPago): ComPago {
+		const pago = { ...row };
+		pago.ANIO_PERIODO_CHEQUE = pago.ANIO_PERIODO_CHEQUE || null;
+		pago.MES_PERIODO_CHEQUE = pago.MES_PERIODO_CHEQUE || null;
+		pago.CORR_DOCUMENTO_CHEQUE = pago.CORR_DOCUMENTO_CHEQUE || null;
+		pago.CORR_TIPO_MOVIMIENTO = pago.CORR_TIPO_MOVIMIENTO || null;
+		pago.CORR_CUENTA_BANCO = pago.CORR_CUENTA_BANCO || null;
+		pago.CORR_TIPO_CHEQUE = pago.CORR_TIPO_CHEQUE || null;
+		pago.NOMBRE_MES = this.nombreMes(pago.MES_PERIODO);
+		return pago;
+	}
+
+	private nombreMes(mes?: number): string {
+		return NOMBRES_MES[mes || 0] || '';
+	}
+
+	private enlazarEventosFormulario(): void {
+		const izquierda = this.items?.[0]?.items || [];
+		const derecha = this.items?.[1]?.items || [];
+		const fecha = izquierda.find((item: any) => item.dataField === 'FECHA_PAGO');
+		if (fecha) {
+			fecha.editorOptions = { ...fecha.editorOptions, onValueChanged: () => this.alCambiarFechaPago() };
+		}
+		const caja = derecha.find((item: any) => item.dataField === 'PAGADO_CAJA_CHICA');
+		if (caja) {
+			caja.editorOptions = { ...caja.editorOptions, onValueChanged: () => this.alCambiarCajaChica() };
+		}
+	}
+
+	private sincronizarClaseMovimiento(): void {
+		const row = (this.mCORR_TIPO_MOVIMIENTO || []).find(
+			(item) => item.CORR_TIPO_MOVIMIENTO === this.model?.CORR_TIPO_MOVIMIENTO
+		);
+		this.claseMovimiento = row?.CLASE_MOVIMIENTO ?? '';
+		setTimeout(() => this.aplicarVisibilidadFormaPago());
+	}
+
+	private aplicarVisibilidadFormaPago(): void {
+		const form = this.dataForm?.instance;
+		if (!form) {
+			return;
+		}
+		const cajaChica = !!this.model?.PAGADO_CAJA_CHICA;
+		form.itemOption('CORR_TIPO_MOVIMIENTO', 'visible', !cajaChica);
+		form.itemOption('CORR_CUENTA_BANCO', 'visible', !cajaChica);
+		form.itemOption('CORR_TIPO_CHEQUE', 'visible', !cajaChica && this.claseMovimiento === 'CHQ');
+	}
+
 	selectTodosPendientes() {
-		this.mCOM_PAGO_PENDIENTES.forEach((x) => (x.SELECCION = true));
+		this.mCOM_PAGO_PENDIENTES = (this.mCOM_PAGO_PENDIENTES || []).map((x) => ({ ...x, SELECCION: true }));
 	}
 
 	selectNingunoPendientes() {
-		this.mCOM_PAGO_PENDIENTES.forEach((x) => (x.SELECCION = false));
+		this.mCOM_PAGO_PENDIENTES = (this.mCOM_PAGO_PENDIENTES || []).map((x) => ({ ...x, SELECCION: false }));
 	}
 }
