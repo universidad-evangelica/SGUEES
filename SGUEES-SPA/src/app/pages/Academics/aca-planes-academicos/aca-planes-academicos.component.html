@@ -1,0 +1,128 @@
+<div class="planes-workspace">
+ <header class="workspace-header">
+  <div><div class="eyebrow">Académico <span>/</span> Opciones generales</div><h1>{{plan ? 'Plan de estudios · '+plan.CODIGO_PLAN : 'Planes académicos'}}</h1>
+   <p *ngIf="!plan">Administra los planes de cada carrera, sus niveles y asignaturas.</p>
+   <p *ngIf="plan">{{contextoCarrera?.NOMBRE_CARRERA}} · {{plan.NOMBRE_MODALIDAD}} · {{plan.ANIO_PLAN}}</p>
+  </div>
+  <dx-button *ngIf="!plan" text="Nuevo plan" icon="add" type="default" [visible]="permiteAdd" [disabled]="bloqueado || editando" (onClick)="iniciarNuevoPlan()"></dx-button>
+  <dx-button *ngIf="plan" text="Volver a planes" icon="back" [disabled]="bloqueado || editando || nivelesVisible" (onClick)="volverPlanes()"></dx-button>
+ </header>
+ <nav *ngIf="!plan" class="workspace-tabs" role="tablist" aria-label="Planes académicos"><button type="button" role="tab" aria-selected="true" class="selected"><i class="dx-icon dx-icon-bookmark" aria-hidden="true"></i>Planes <span class="tab-count">{{planesListado.length}}</span></button></nav>
+ <section *ngIf="!plan" class="panel" aria-label="Listado de planes académicos">
+  <div class="list-heading"><div><h2>Listado de planes académicos</h2><p>Encuentra un plan para editarlo o administrar sus niveles y asignaturas.</p></div><div class="list-summary"><span><strong>{{planesVisibles.length}}</strong> resultados</span><span><strong>{{planesVigentes}}</strong> vigentes</span><span><strong>{{planesVisibles.length-planesVigentes}}</strong> no vigentes</span></div></div>
+  <div class="calendar-filters">
+   <label>Área académica<dx-select-box [dataSource]="areasListado" valueExpr="id" displayExpr="nombre" [value]="filtroArea" [showClearButton]="true" placeholder="Ver todas las áreas" [disabled]="bloqueado || editando" (onValueChanged)="filtrarAreaListado($event.value)" [inputAttr]="{'aria-label':'Filtrar por área académica'}"></dx-select-box></label>
+   <label>Ciclo académico<dx-select-box [dataSource]="ciclosListado" valueExpr="CORR_CICLO_ACADEMICO" [displayExpr]="nombreCiclo" [value]="filtroCiclo" [searchEnabled]="true" [showClearButton]="true" placeholder="Ver todos los ciclos" [disabled]="bloqueado || editando" (onValueChanged)="filtrarCicloListado($event.value)" [inputAttr]="{'aria-label':'Filtrar por ciclo académico'}"></dx-select-box></label>
+  </div>
+  <div class="list-filters">
+   <label>Facultad<dx-select-box [dataSource]="facultadesListado" valueExpr="id" displayExpr="nombre" [value]="filtroFacultad" [searchEnabled]="true" [showClearButton]="true" placeholder="Todas las facultades" (onValueChanged)="filtrarFacultadListado($event.value)" [disabled]="bloqueado || editando" [inputAttr]="{'aria-label':'Filtrar por facultad'}"></dx-select-box></label>
+   <label>Carrera<dx-select-box [dataSource]="carrerasListado" valueExpr="CORR_CARRERA" displayExpr="NOMBRE_CARRERA" [value]="filtroCarrera" [searchEnabled]="true" [showClearButton]="true" placeholder="Todas las carreras" (onValueChanged)="filtrarCarreraListado($event.value)" [disabled]="bloqueado || editando" [inputAttr]="{'aria-label':'Filtrar por carrera'}"></dx-select-box></label>
+   <label>Vigencia<dx-select-box [dataSource]="estadosPlan" valueExpr="id" displayExpr="nombre" [value]="filtroVigencia" (onValueChanged)="filtrarVigenciaListado($event.value)" [disabled]="bloqueado || editando" [inputAttr]="{'aria-label':'Filtrar por vigencia'}"></dx-select-box></label>
+   <div class="filter-actions"><dx-button icon="clearformat" hint="Limpiar filtros" [elementAttr]="{'aria-label':'Limpiar filtros'}" [disabled]="bloqueado || editando" (onClick)="limpiarFiltrosListado()"></dx-button><dx-button icon="refresh" hint="Actualizar planes" [elementAttr]="{'aria-label':'Actualizar planes'}" [disabled]="bloqueado || editando" (onClick)="actualizarListado()"></dx-button></div>
+  </div>
+  <dx-data-grid class="plans-grid" [dataSource]="planesVisibles" keyExpr="CORR_PLAN_ACADEMICO" [showBorders]="false" [showRowLines]="true" [columnAutoWidth]="false" [height]="'min(590px, 65vh)'" [wordWrapEnabled]="true" [noDataText]="loadingVisible ? 'Consultando planes…' : 'No hay planes para los filtros seleccionados.'" (onRowDblClick)="abrirDesdeListado($event.data)">
+   <dxo-scrolling mode="standard"></dxo-scrolling><dxo-paging [pageSize]="10"></dxo-paging><dxo-pager [visible]="true" [showInfo]="true" [showPageSizeSelector]="true" [allowedPageSizes]="[10,25,50]"></dxo-pager><dxo-search-panel [visible]="true" [width]="260" placeholder="Buscar código o carrera…"></dxo-search-panel><dxo-column-chooser [enabled]="true" mode="select"></dxo-column-chooser><dxo-sorting mode="multiple"></dxo-sorting>
+   <dxo-toolbar><dxi-item location="before" template="resultados"></dxi-item><dxi-item name="searchPanel" location="after"></dxi-item><dxi-item name="columnChooserButton" location="after"></dxi-item></dxo-toolbar><div *dxTemplate="let d of 'resultados'" class="results-count">{{planesVisibles.length}} resultados</div>
+   <dxi-column caption="Acciones" cellTemplate="accionesPlan" [width]="100" [allowSorting]="false"></dxi-column>
+   <dxi-column dataField="CODIGO_PLAN" caption="Código del plan" [width]="190" cellTemplate="codigoPlan" sortOrder="asc"></dxi-column>
+   <dxi-column dataField="NOMBRE_CARRERA" caption="Carrera / Facultad" [minWidth]="280" cellTemplate="carreraPlan"></dxi-column>
+   <dxi-column dataField="NOMBRE_FACULTAD" caption="Facultad" [visible]="false"></dxi-column>
+   <dxi-column dataField="NOMBRE_MODALIDAD" caption="Modalidad" [width]="140"></dxi-column>
+   <dxi-column dataField="FECHA_VIGENCIA_INICIO" caption="Vigencia" [width]="175" cellTemplate="vigenciaPlan" dataType="date"></dxi-column>
+   <dxi-column dataField="CANTIDAD_NIVELES" caption="Niveles" dataType="number" [width]="85" alignment="center"></dxi-column>
+   <dxi-column dataField="CANTIDAD_ASIGNATURAS" caption="Materias" dataType="number" [width]="95" alignment="center" cellTemplate="materiasPlan"></dxi-column>
+   <dxi-column dataField="CANTIDAD_CICLOS" caption="Ciclos vinculados" [width]="135" cellTemplate="ciclosPlan"></dxi-column>
+   <dxi-column dataField="PLAN_VIGENTE" caption="Estado" dataType="boolean" [width]="120" cellTemplate="estadoPlan"></dxi-column>
+   <div *dxTemplate="let c of 'accionesPlan'" class="row-actions"><dx-button icon="edit" hint="Editar plan" [elementAttr]="{'aria-label':'Editar plan'}" stylingMode="text" [visible]="permiteEdit" [disabled]="bloqueado || editando" (onClick)="editarCabecera(c.data)"></dx-button><dx-button icon="folder" hint="Abrir niveles y asignaturas" [elementAttr]="{'aria-label':'Abrir niveles y asignaturas'}" stylingMode="text" [disabled]="bloqueado || editando" (onClick)="abrirDesdeListado(c.data)"></dx-button></div>
+   <div *dxTemplate="let c of 'codigoPlan'"><div class="cell-main">{{c.value}}</div><div class="cell-secondary">Año {{c.data.ANIO_PLAN}}</div></div>
+   <div *dxTemplate="let c of 'carreraPlan'"><div class="cell-main career-name">{{c.value}}</div><div class="cell-secondary">{{c.data.NOMBRE_FACULTAD}}</div></div>
+   <div *dxTemplate="let c of 'vigenciaPlan'"><div class="cell-main">{{c.data.FECHA_VIGENCIA_INICIO | date:'dd/MM/yyyy'}}</div><div class="cell-secondary">{{c.data.FECHA_VIGENCIA_FIN ? ('Hasta '+(c.data.FECHA_VIGENCIA_FIN | date:'dd/MM/yyyy')) : 'Sin vencimiento'}}</div></div>
+   <div *dxTemplate="let c of 'materiasPlan'"><span class="badge" [class.badge-pending]="!c.value">{{c.value || 'Sin materias'}}</span></div>
+   <div *dxTemplate="let c of 'ciclosPlan'"><dx-button [text]="c.value ? c.value+' vinculados' : 'Sin vincular'" hint="Ver vinculaciones con ciclos" stylingMode="text" [disabled]="bloqueado || editando" (onClick)="abrirCiclosDesdeListado(c.data)"></dx-button></div>
+   <div *dxTemplate="let c of 'estadoPlan'"><span class="badge" [class.badge-active]="c.value" [class.badge-muted]="!c.value">{{c.value ? 'Vigente' : 'No vigente'}}</span><div class="cell-secondary" *ngIf="c.data.EN_USO">En uso</div></div>
+  </dx-data-grid>
+  <div class="panel-footnote"><i class="dx-icon dx-icon-info" aria-hidden="true"></i>El filtro de ciclo muestra planes de sus carreras seleccionadas. En «Ciclos vinculados» se guarda la asociación de cada nivel con el período y la sede.</div>
+ </section>
+ <p *ngIf="busy" role="status" class="estado">Consultando o guardando…</p>
+ <p *ngIf="mensaje && !editando && !nivelesVisible" role="alert" class="aviso">{{mensaje}}</p>
+ <div *ngIf="plan" class="panel detalle-plan">
+  <nav role="tablist" aria-label="Detalle del plan">
+   <button role="tab" [attr.aria-selected]="tab===0" [class.actual]="tab===0" [disabled]="editando || bloqueado || nivelesVisible" (click)="tab=0">Asignaturas <span>{{totalAsignaturas}}</span></button>
+   <button role="tab" [attr.aria-selected]="tab===1" [class.actual]="tab===1" [disabled]="editando || bloqueado || nivelesVisible" (click)="tab=1">Ciclos académicos <span>{{estructura?.Vinculos?.length || 0}}</span></button>
+   <button class="actualizar" type="button" title="Actualizar el plan" aria-label="Actualizar el plan" [disabled]="bloqueado || editando || nivelesVisible" (click)="cargar()"><i class="dx-icon dx-icon-refresh" aria-hidden="true"></i></button>
+  </nav>
+  <p *ngIf="conflicto && !editando" class="aviso">El plan cambió. Actualice antes de continuar.</p>
+  <ng-container *ngIf="estructura as e">
+   <div *ngIf="motivoBloqueo" class="proteccion"><i class="dx-icon dx-icon-lock" aria-hidden="true"></i> {{motivoBloqueo}}</div>
+   <p class="ayuda" *ngIf="!e.Vinculos.length">El pénsum se organiza por niveles. La vinculación con ciclos académicos se configura por separado en la pestaña Ciclos académicos.</p>
+   <section *ngIf="tab===0" aria-label="Asignaturas por nivel">
+    <div class="barra-tabla">
+     <div class="filtro-nivel"><label for="nivel-plan">Nivel</label><select id="nivel-plan" [ngModel]="nivelFiltro" (ngModelChange)="filtrarMaterias($event)" [disabled]="editando || bloqueado"><option [ngValue]="-1">Ver todos los niveles</option><option [ngValue]="0">Sin nivel ({{sinNivel}})</option><option *ngFor="let n of e.Niveles" [ngValue]="n.CORR_NIVEL_PLAN">{{n.NOMBRE_NIVEL}}{{n.ACTIVO ? '' : ' · Inactivo'}}</option></select></div>
+     <div class="acciones"><button type="button" [disabled]="bloqueado || editando" (click)="nivelesVisible=true">Administrar niveles</button><button class="primario" type="button" [disabled]="!estructuraEditable || editando" (click)="nuevaMateria()">+ Agregar asignatura</button></div>
+    </div>
+    <dx-data-grid [dataSource]="materiasGrid" keyExpr="CORR_ASIGNATURA" [height]="'clamp(330px, 58vh, 650px)'" [showBorders]="true" [showRowLines]="true" [wordWrapEnabled]="true" [columnAutoWidth]="false" noDataText="No hay asignaturas en esta selección.">
+     <dxo-paging [enabled]="false"></dxo-paging><dxo-scrolling mode="standard" [useNative]="true" showScrollbar="always"></dxo-scrolling><dxo-grouping [autoExpandAll]="true"></dxo-grouping><dxo-search-panel [visible]="true" [width]="240" placeholder="Buscar asignatura…"></dxo-search-panel>
+     <dxi-column dataField="NIVEL_ORDEN" caption="Nivel" [groupIndex]="0" sortOrder="asc" [showWhenGrouped]="false" groupCellTemplate="grupoNivel"></dxi-column>
+     <dxi-column dataField="SECUENCIA" caption="Sec." sortOrder="asc" [width]="70"></dxi-column><dxi-column dataField="CODIGO_ASIGNATURA" caption="Código" [width]="150"></dxi-column><dxi-column dataField="NOMBRE_ASIGNATURA" caption="Asignatura" [minWidth]="250"></dxi-column><dxi-column dataField="UNIDADES_VALORATIVAS" caption="UV" [width]="65" alignment="center"></dxi-column><dxi-column dataField="ACTIVO" caption="Activa" dataType="boolean" [width]="80"></dxi-column>
+     <dxi-column caption="" cellTemplate="materiaAcciones" [width]="110" [allowSearch]="false"></dxi-column>
+     <div *dxTemplate="let c of 'grupoNivel'" class="grupo-nivel">{{nombreGrupo(c.value)}}</div>
+     <div *dxTemplate="let c of 'materiaAcciones'" class="acciones-fila"><button type="button" title="Editar nivel y secuencia" [attr.aria-label]="'Editar '+c.data.NOMBRE_ASIGNATURA" [disabled]="!estructuraEditable || editando || !c.data.ACTIVO" (click)="editarMateria(c.data)"><i class="dx-icon dx-icon-edit" aria-hidden="true"></i></button><button type="button" title="Retirar del plan" [attr.aria-label]="'Retirar '+c.data.NOMBRE_ASIGNATURA" [disabled]="!estructuraEditable || editando" (click)="retirarMateria(c.data)"><i class="dx-icon dx-icon-remove" aria-hidden="true"></i></button></div>
+    </dx-data-grid>
+    <footer><span>{{e.Niveles.length}} niveles · {{totalAsignaturas}} asignaturas · {{totalUV | number:'1.0-2'}} UV</span><span *ngIf="sinNivel" class="aviso">{{sinNivel}} asignaturas pendientes de nivel</span></footer>
+   </section>
+   <section *ngIf="tab===1" aria-label="Ciclos académicos del plan">
+    <div class="barra-tabla"><p>Vincule cada nivel con el período y la sede donde se impartirá.</p><button class="primario" type="button" [disabled]="!modificable || editando" (click)="nuevoVinculo()">+ Vincular nivel</button></div>
+    <dx-data-grid [dataSource]="e.Vinculos" [height]="'clamp(330px, 58vh, 650px)'" [showBorders]="true" [wordWrapEnabled]="true" noDataText="No hay niveles vinculados a ciclos académicos.">
+     <dxo-paging [enabled]="false"></dxo-paging><dxo-scrolling mode="standard" [useNative]="true"></dxo-scrolling><dxi-column dataField="NOMBRE_NIVEL" caption="Nivel"></dxi-column><dxi-column dataField="ANIO" caption="Año" [width]="90"></dxi-column><dxi-column dataField="NUMERO_PERIODO" caption="Ciclo" [width]="80"></dxi-column><dxi-column dataField="NOMBRE_SEDE" caption="Sede"></dxi-column><dxi-column dataField="ESTADO" caption="Estado del ciclo"></dxi-column><dxi-column dataField="ACTIVO" caption="Vinculado" dataType="boolean" [width]="100"></dxi-column>
+     <dxi-column caption="" cellTemplate="vinculoAcciones" [width]="80"></dxi-column><div *dxTemplate="let c of 'vinculoAcciones'"><button type="button" *ngIf="c.data.ACTIVO" title="Retirar vinculación" aria-label="Retirar vinculación" [disabled]="!modificable || editando || c.data.ESTADO==='CERRADO'" (click)="retirarVinculo(c.data)"><i class="dx-icon dx-icon-remove" aria-hidden="true"></i></button></div>
+    </dx-data-grid>
+   </section>
+  </ng-container>
+ </div>
+</div>
+<dx-popup [visible]="nivelesVisible" title="Niveles del plan" [width]="'92vw'" [maxWidth]="820" [height]="'auto'" [maxHeight]="'90vh'" [showCloseButton]="!editando && !busy" [hideOnOutsideClick]="false" [dragEnabled]="false" (onHiding)="cerrarVentana($any($event),'niveles')">
+ <div *dxTemplate="let d of 'content'" class="ventana-plan">
+  <div class="barra-tabla"><p>Organice el pénsum en Nivel 1, Nivel 2, etc. Indique el número de cada nivel.</p><button type="button" [disabled]="!estructuraEditable || editando" (click)="nuevoNivel()">+ Nivel</button></div>
+  <p *ngIf="mensaje" role="alert" class="aviso">{{mensaje}}</p>
+  <dx-data-grid [dataSource]="estructura?.Niveles || []" keyExpr="CORR_NIVEL_PLAN" [height]="230" [showBorders]="true" noDataText="Todavía no hay niveles.">
+   <dxo-paging [enabled]="false"></dxo-paging><dxi-column dataField="ORDEN" caption="Número" sortOrder="asc" [width]="80"></dxi-column><dxi-column dataField="NOMBRE_NIVEL" caption="Nivel"></dxi-column><dxi-column dataField="ASIGNATURAS" caption="Materias" [width]="95"></dxi-column><dxi-column dataField="ACTIVO" caption="Activo" dataType="boolean" [width]="80"></dxi-column><dxi-column caption="" cellTemplate="editarNivel" [width]="70"></dxi-column><div *dxTemplate="let c of 'editarNivel'"><button type="button" title="Editar nivel" aria-label="Editar nivel" [disabled]="!estructuraEditable || editando" (click)="editarNivel(c.data)"><i class="dx-icon dx-icon-edit" aria-hidden="true"></i></button></div>
+  </dx-data-grid>
+  <form *ngIf="nivelDraft as n" class="editor" (ngSubmit)="guardarNivel()">
+     <div class="campos"><label>Nombre del nivel<input [value]="'Nivel '+n.ORDEN" readonly aria-label="Nombre del nivel"/></label><label>Número del nivel<input name="orden" type="number" [(ngModel)]="n.ORDEN" min="1" step="1" required [disabled]="busy"/></label><label class="check"><input name="activo" type="checkbox" [(ngModel)]="n.ACTIVO" [disabled]="busy"/>Activo</label></div>
+     <div class="acciones"><button type="submit" [disabled]="!estructuraEditable">Guardar nivel</button><button type="button" [disabled]="busy" (click)="cancelar()">Cancelar</button></div>
+    </form>
+ </div>
+</dx-popup>
+<dx-popup [visible]="!!materiaDraft" [title]="materiaExistente ? 'Editar nivel y secuencia' : 'Agregar asignatura al pénsum'" [width]="'94vw'" [maxWidth]="1150" [height]="'auto'" [maxHeight]="'90vh'" [showCloseButton]="false" [hideOnOutsideClick]="false" [dragEnabled]="false" (onHiding)="cerrarVentana($any($event),'materia')">
+ <div *dxTemplate="let d of 'content'" class="ventana-plan"><p *ngIf="mensaje" role="alert" class="aviso">{{mensaje}}</p><form *ngIf="materiaDraft as m" class="editor" (ngSubmit)="guardarMateria()">
+     <div *ngIf="!materiaExistente" class="catalogo-pensum">
+      <div class="barra-tabla"><label>Mostrar asignaturas<select name="filtroCatalogo" [ngModel]="tipoCatalogo" (ngModelChange)="actualizarCatalogo($event)" [disabled]="busy"><option value="CARRERA">De esta carrera y generales</option><option value="DISPONIBLES">Disponibles para agregar</option><option value="TODAS">Ver catálogo completo</option></select></label><span>{{catalogoVisible.length}} de {{estructura?.Asignaturas?.length || 0}} registradas · {{materiasDisponibles.length}} disponibles</span></div>
+      <dx-data-grid [dataSource]="catalogoVisible" keyExpr="CORR_ASIGNATURA" [selectedRowKeys]="seleccionCatalogo" [height]="300" [showBorders]="true" [wordWrapEnabled]="true" [disabled]="busy" (onSelectionChanged)="seleccionarMateria($any($event))" noDataText="No hay materias en este filtro. Pruebe Ver catálogo completo.">
+       <dxo-selection mode="single"></dxo-selection><dxo-paging [enabled]="false"></dxo-paging><dxo-scrolling mode="standard" [useNative]="true"></dxo-scrolling><dxo-search-panel [visible]="true" [width]="250" placeholder="Buscar código o materia…"></dxo-search-panel>
+       <dxi-column dataField="CODIGO_ASIGNATURA" caption="Código" [width]="130"></dxi-column><dxi-column dataField="NOMBRE_ASIGNATURA" caption="Asignatura" [minWidth]="240"></dxi-column><dxi-column dataField="NOMBRE_CARRERA" caption="Carrera de origen" [width]="190" cellTemplate="origenMateria"></dxi-column><dxi-column dataField="NOMBRE_PERIODO" caption="Período" [width]="100"></dxi-column><dxi-column dataField="ESTADO_DISPONIBILIDAD" caption="Disponibilidad" [width]="220"></dxi-column>
+       <div *dxTemplate="let cell of 'origenMateria'">{{cell.data.ES_GENERAL ? 'General' : cell.value}}</div>
+      </dx-data-grid>
+      <p class="ayuda">Seleccione una fila. Puede consultar todas las materias; las que ya tienen plan o son específicas de otra carrera indican su bloqueo.</p>
+     </div>
+     <div class="campos"><label>Nivel<select name="nivel" [(ngModel)]="m.CORR_NIVEL_PLAN" (ngModelChange)="cambiarNivelMateria($event)" required [disabled]="busy"><option [ngValue]="0">Seleccione un nivel</option><option *ngFor="let n of nivelesActivos" [ngValue]="n.CORR_NIVEL_PLAN">{{n.NOMBRE_NIVEL}}</option></select></label><label>Secuencia manual<input name="secuencia" type="number" [(ngModel)]="m.SECUENCIA" min="1" step="1" required [disabled]="busy"/></label></div>
+     <section *ngIf="asignaturaSeleccionada as a" class="ficha-asignatura" aria-label="Datos de la asignatura en consulta">
+      <strong>Datos del catálogo</strong>
+      <dl><div><dt>Código</dt><dd>{{a.CODIGO_ASIGNATURA}}</dd></div><div><dt>Asignatura</dt><dd>{{a.NOMBRE_ASIGNATURA}}</dd></div><div><dt>UV</dt><dd>{{a.UNIDADES_VALORATIVAS}}</dd></div><div><dt>Duración habitual</dt><dd>{{a.NOMBRE_PERIODO}}</dd></div><div><dt>Práctica</dt><dd>{{a.NOMBRE_TIPO_PRACTICA || 'No aplica'}}</dd></div><div><dt>Modalidad del plan</dt><dd>{{plan?.NOMBRE_MODALIDAD}}</dd></div></dl>
+     </section>
+     <p *ngIf="!materiasDisponibles.length" class="aviso">No hay asignaturas activas disponibles: las materias ya tienen un plan activo o no existen generales ni específicas de esta carrera para seleccionar. <a routerLink="/aca-asignaturas">Administrar asignaturas</a>.</p>
+     <p class="ayuda">El período de la materia se consulta desde Asignaturas. En el pénsum solo se asignan el nivel y la secuencia; la modalidad corresponde al plan.</p>
+     <div class="acciones"><button type="submit" [disabled]="!estructuraEditable || !materiaGuardable || !m.CORR_NIVEL_PLAN">Guardar asignatura</button><button type="button" [disabled]="busy" (click)="cancelar()">Cancelar</button></div>
+    </form></div>
+</dx-popup>
+<dx-popup [visible]="vinculoDraft" title="Vincular nivel a ciclo académico" [width]="'92vw'" [maxWidth]="700" [height]="'auto'" [maxHeight]="'90vh'" [showCloseButton]="false" [hideOnOutsideClick]="false" [dragEnabled]="false" (onHiding)="cerrarVentana($any($event),'vinculo')">
+ <div *dxTemplate="let d of 'content'" class="ventana-plan"><p *ngIf="mensaje" role="alert" class="aviso">{{mensaje}}</p><form *ngIf="vinculoDraft" class="editor" (ngSubmit)="guardarVinculo()">
+     <div class="campos"><label>Nivel<select name="nivelVinculo" [(ngModel)]="vinculoNivel" [disabled]="busy"><option [ngValue]="0">Seleccione un nivel</option><option *ngFor="let n of nivelesActivos" [ngValue]="n.CORR_NIVEL_PLAN">{{n.NOMBRE_NIVEL}}</option></select></label><label>Ciclo y sede<select name="ciclo" [(ngModel)]="cicloKey" [disabled]="busy"><option value="">Seleccione un ciclo</option><option *ngFor="let c of estructura?.Ciclos || []" [value]="c.CORR_CICLO_ACADEMICO+':'+c.CORR_SEDE">{{c.ANIO}}-{{c.NUMERO_PERIODO}} · {{c.NOMBRE_SEDE}} · {{c.ESTADO}}</option></select></label></div>
+     <p *ngIf="!estructura?.Ciclos?.length" class="aviso">No hay ciclos elegibles: la carrera debe estar seleccionada en la sede y el plan debe estar vigente al inicio académico. Revise Ciclos académicos por área y las fechas del plan.</p>
+     <div class="acciones"><button type="submit" [disabled]="!modificable">Guardar vinculación</button><button type="button" [disabled]="busy" (click)="cancelar()">Cancelar</button></div>
+    </form></div>
+</dx-popup>
+
+<app-aca-planes-academicos *ngIf="editorCarreraId" [carreraId]="editorCarreraId" [soloEditor]="true" [planEditar]="planCabecera" [solicitudEditor]="editorTurno" [permiteCrear]="permiteAdd" [permiteEditar]="permiteEdit" [bloqueado]="editando || busy || loadingVisible" (planSeleccionado)="cabeceraGuardada($event)"></app-aca-planes-academicos>
+<dx-popup [visible]="nuevoPlanVisible" title="Nuevo plan académico" [width]="'92vw'" [maxWidth]="600" [height]="'auto'" [showCloseButton]="true" [hideOnOutsideClick]="false" [dragEnabled]="false" (onHiding)="nuevoPlanVisible=false">
+ <div *dxTemplate="let d of 'content'" class="ventana-plan"><p>Seleccione la carrera a la que pertenecerá el nuevo plan.</p><label>Carrera<dx-select-box [dataSource]="carrerasCrear" valueExpr="CORR_CARRERA" displayExpr="NOMBRE_CARRERA" [(value)]="carreraNuevoPlan" [searchEnabled]="true" placeholder="Seleccione una carrera" [inputAttr]="{'aria-label':'Carrera del nuevo plan'}"></dx-select-box></label><div class="acciones"><dx-button text="Continuar" type="default" [disabled]="!carreraNuevoPlan" (onClick)="confirmarCarreraNuevoPlan()"></dx-button><dx-button text="Cancelar" (onClick)="nuevoPlanVisible=false"></dx-button></div></div>
+</dx-popup>

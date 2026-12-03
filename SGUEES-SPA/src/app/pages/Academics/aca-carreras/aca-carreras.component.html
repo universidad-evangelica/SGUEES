@@ -63,11 +63,6 @@
                 </dx-data-grid>
             </ng-container>
         </dxi-item>
-        <dxi-item title="Planes académicos">
-            <app-aca-planes-academicos [carreraId]="model.CORR_CARRERA"
-                [bloqueado]="cambiosGeneralesPendientes" [permiteCrear]="permiteAdd" [permiteEditar]="permiteEdit">
-            </app-aca-planes-academicos>
-        </dxi-item>
         <dxi-item title="Matrícula y costos"><app-aca-carreras-costos [carreraId]="model.CORR_CARRERA" [bloqueado]="cambiosGeneralesPendientes" [permiteCrear]="permiteAdd" [permiteEditar]="permiteEdit"></app-aca-carreras-costos></dxi-item>
         </dx-tab-panel>
     </div>
@@ -88,4 +83,3 @@
 </div>
 <dx-load-panel [(visible)]="loadingVisible" [showIndicator]="true" [showPane]="true"
     [shading]="true" shadingColor="rgba(0,0,0,0.4)"></dx-load-panel>
-

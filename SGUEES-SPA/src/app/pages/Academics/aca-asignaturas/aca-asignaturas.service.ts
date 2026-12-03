@@ -10,7 +10,7 @@ export class AcaAsignaturasService {
     getAll(): Observable<IResult> { return this.repository.getAll(); }
     guardar(model: Asignatura): Observable<IResult> { return this.repository.guardar(this.normalizar(model)); }
     normalizar(model: Asignatura): Asignatura {
-        return { ...model, CODIGO_ASIGNATURA: model.CODIGO_ASIGNATURA.trim().toUpperCase(),
+        return { ...model, ES_GENERAL: !!model.ES_GENERAL, CODIGO_ASIGNATURA: model.CODIGO_ASIGNATURA.trim().toUpperCase(),
             NOMBRE_ASIGNATURA: model.NOMBRE_ASIGNATURA.trim(), ALIAS: model.ALIAS?.trim() || null };
     }
     validar(model: Asignatura): string | null {
@@ -18,8 +18,8 @@ export class AcaAsignaturasService {
             return 'Código: de 1 a 30 caracteres, letras, números, guion o guion bajo, sin espacios.';
         if (!model.NOMBRE_ASIGNATURA || model.NOMBRE_ASIGNATURA.length > 250 || (model.ALIAS?.length ?? 0) > 60)
             return 'Ingrese el nombre (máximo 250 caracteres) y revise el alias (máximo 60).';
-        if (!model.CORR_FACULTAD || !model.CORR_CARRERA || !model.CORR_PERIODO_CURSO || !model.FECHA_APERTURA)
-            return 'Seleccione facultad, carrera, período y fecha de apertura.';
+        if ((!model.ES_GENERAL && (!model.CORR_FACULTAD || !model.CORR_CARRERA)) || !model.CORR_PERIODO_CURSO || !model.FECHA_APERTURA)
+            return 'Seleccione facultad y carrera para una asignatura específica, período y fecha de apertura.';
         const uv = model.UNIDADES_VALORATIVAS;
         if (uv == null || !Number.isFinite(uv) || uv < 0 || uv > 9999.99 || Math.abs(uv * 100 - Math.round(uv * 100)) > 0.000001)
             return 'Ingrese UV entre 0 y 9999.99 con máximo dos decimales. El cero es válido; el campo vacío no.';

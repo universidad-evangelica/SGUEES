@@ -4,7 +4,7 @@ using sguees.Models;
 using sguees.Repositories;
 namespace sguees.Services
 {
-    public class ACA_PLANES_ACADEMICOSService : IACA_PLANES_ACADEMICOSService
+    public partial class ACA_PLANES_ACADEMICOSService : IACA_PLANES_ACADEMICOSService
     {
         private readonly IACA_PLANES_ACADEMICOSRepository _repo;
         public ACA_PLANES_ACADEMICOSService(IACA_PLANES_ACADEMICOSRepository repo) { _repo=repo; }

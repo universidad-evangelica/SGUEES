@@ -26,10 +26,11 @@ namespace sguees.Services
             if (!Regex.IsMatch(data.CODIGO_ASIGNATURA ?? "", @"^[A-Z0-9_-]{1,30}$")) return Task.FromResult(Error("Código obligatorio: máximo 30 caracteres, letras, números, guion o guion bajo; sin espacios."));
             if (string.IsNullOrWhiteSpace(data.NOMBRE_ASIGNATURA) || data.NOMBRE_ASIGNATURA.Length > 250 || data.ALIAS?.Length > 60)
                 return Task.FromResult(Error("Nombre obligatorio hasta 250 caracteres y alias hasta 60."));
-            if (data.CORR_CARRERA <= 0 || data.CORR_PERIODO_CURSO <= 0 || data.FECHA_APERTURA == null || data.FECHA_APERTURA.Value == DateTime.MinValue
+            if (data.CORR_CARRERA == 0) data.CORR_CARRERA = null;
+            if ((!data.ES_GENERAL && (data.CORR_CARRERA ?? 0) <= 0) || data.CORR_CARRERA < 0 || data.CORR_PERIODO_CURSO <= 0 || data.FECHA_APERTURA == null || data.FECHA_APERTURA.Value == DateTime.MinValue
                 || !data.UNIDADES_VALORATIVAS.HasValue || data.UNIDADES_VALORATIVAS < 0 || data.UNIDADES_VALORATIVAS > 9999.99m
                 || decimal.Round(data.UNIDADES_VALORATIVAS.Value, 2) != data.UNIDADES_VALORATIVAS.Value)
-                return Task.FromResult(Error("Seleccione carrera, período y fecha; ingrese UV entre 0 y 9999.99 con máximo dos decimales."));
+                return Task.FromResult(Error("Seleccione carrera para una asignatura específica, período y fecha; ingrese UV entre 0 y 9999.99 con máximo dos decimales."));
 
             if (data.CORR_TIPO_PRACTICA.HasValue && data.CORR_TIPO_PRACTICA <= 0) return Task.FromResult(Error("Seleccione un tipo de práctica válido o deje No aplica."));
             return repository.GuardarAsync(data, user, station);

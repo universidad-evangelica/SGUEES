@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import type { EstructuraInput } from '../../aca-planes-academicos/plan-estructura';
 import { AcaPlanesAcademicosRepository } from './aca-planes-academicos.repository';
 import { buildAuditGridColumns } from 'src/app/shared/mtto/mtto-grid.helpers';
 
@@ -8,6 +9,11 @@ export type { PlanAcademico, ModalidadPlan } from './plan-academico';
 @Injectable({ providedIn: 'root' })
 export class AcaPlanesAcademicosService {
     constructor(private repo: AcaPlanesAcademicosRepository) {}
+    catalogoCiclos() { return this.repo.catalogoCiclos(); }
+    listado() { return this.repo.listado(); }
+    carreras() { return this.repo.carreras(); }
+    estructura(plan:number) { return this.repo.estructura(plan); }
+    guardarEstructura(model:EstructuraInput) { return this.repo.guardarEstructura(model); }
     getAll(carrera: number) { return this.repo.getAll(carrera); }
     getModalidades(carrera: number) { return this.repo.getModalidades(carrera); }
     save(plan: PlanAcademico) { return this.repo.save(plan); }

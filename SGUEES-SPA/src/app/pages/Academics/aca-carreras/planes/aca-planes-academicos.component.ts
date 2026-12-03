@@ -1,4 +1,6 @@
-import { Component, Input, OnChanges, OnDestroy, SimpleChanges, ViewChild } from '@angular/core';
+import { Component, Input, Output, EventEmitter, OnChanges, OnDestroy, SimpleChanges, ViewChild } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { DxFormModule, DxDataGridModule, DxButtonModule, DxPopupModule } from 'devextreme-angular';
 import { DxFormComponent } from 'devextreme-angular';
 import { confirm } from 'devextreme/ui/dialog';
 import { forkJoin, Observable } from 'rxjs';
@@ -9,9 +11,13 @@ import { NotifyType } from 'src/app/shared/models/NotifyType';
 import { cleanApiMessage, getApiErrorMessage } from 'src/app/shared/mtto/mtto-api-messages';
 import { AcaPlanesAcademicosService, ModalidadPlan, PlanAcademico } from './aca-planes-academicos.service';
 
-@Component({ standalone: false, selector: 'app-aca-planes-academicos', templateUrl: './aca-planes-academicos.component.html' })
+@Component({ standalone: true, imports:[CommonModule,DxFormModule,DxDataGridModule,DxButtonModule,DxPopupModule], selector: 'app-aca-planes-academicos', templateUrl: './aca-planes-academicos.component.html' })
 export class AcaPlanesAcademicosComponent implements OnChanges, OnDestroy {
+    @Output() planSeleccionado=new EventEmitter<PlanAcademico|null>();
     @Input() carreraId = 0;
+    @Input() soloEditor = false;
+    @Input() planEditar: PlanAcademico | null = null;
+    @Input() solicitudEditor = 0;
     @Input() bloqueado = false;
     @Input() permiteCrear = false;
     @Input() permiteEditar = false;
@@ -39,7 +45,7 @@ export class AcaPlanesAcademicosComponent implements OnChanges, OnDestroy {
         return rows;
     }
     ngOnChanges(changes: SimpleChanges): void {
-        if (changes['carreraId']) { this.editorVisible = false; this.cargar(); }
+        if (changes['carreraId'] || (this.soloEditor && (changes['planEditar'] || changes['solicitudEditor']))) { this.editorVisible = false; this.cargar(); }
     }
     ngOnDestroy(): void { this.solicitud++; }
     private vacio(): PlanAcademico {
@@ -50,7 +56,7 @@ export class AcaPlanesAcademicosComponent implements OnChanges, OnDestroy {
     cargar(): void {
         const solicitud = ++this.solicitud;
         this.planes = []; this.modalidades = []; this.seleccion = []; this.seleccionado = null; this.cargado = false;
-        this.cargando = false;
+        this.cargando = false; this.planSeleccionado.emit(null);
         if (!this.carreraId) return;
         this.cargando = true;
         forkJoin([this.service.getAll(this.carreraId), this.service.getModalidades(this.carreraId)])
@@ -59,9 +65,21 @@ export class AcaPlanesAcademicosComponent implements OnChanges, OnDestroy {
                 if (solicitud !== this.solicitud) return;
                 if (!planes.Result || !modalidades.Result) { this.error(!planes.Result ? planes : modalidades); return; }
                 this.planes = planes.Data; this.modalidades = modalidades.Data; this.cargado = true;
+                if(this.soloEditor){
+                    this.cargando=false;
+                    if(this.planEditar){
+                        this.seleccionado=this.planes.find(p=>p.CORR_PLAN_ACADEMICO===this.planEditar!.CORR_PLAN_ACADEMICO) ?? null;
+                        if(!this.seleccionado){this.notify.show('El plan ya no está disponible. Actualice el listado.',NotifyType.Warning);return;}
+                        this.editar();
+                    }else this.nuevo();
+                }
             }, error: error => this.error(error) });
     }
     seleccionar(e: any): void { this.seleccionado = e.selectedRowsData?.[0] ?? null; this.seleccion = e.selectedRowKeys ?? []; }
+    abrirPlan(plan: PlanAcademico | null = this.seleccionado): void {
+        if(!this.puedeOperar || !plan)return;
+        this.planSeleccionado.emit(plan);
+    }
     nuevo(): void {
         if (!this.puedeOperar || !this.permiteCrear) return;
         this.draft = this.vacio(); this.editorVisible = true;
@@ -105,6 +123,7 @@ export class AcaPlanesAcademicosComponent implements OnChanges, OnDestroy {
                 this.planes = this.planes.some(x => x.CORR_PLAN_ACADEMICO === row.CORR_PLAN_ACADEMICO)
                     ? this.planes.map(x => x.CORR_PLAN_ACADEMICO === row.CORR_PLAN_ACADEMICO ? row : x) : [...this.planes, row];
                 this.seleccionado = row; this.seleccion = [row.CORR_PLAN_ACADEMICO]; this.editorVisible = false;
+                this.planSeleccionado.emit(row);
                 this.notify.show('Plan académico guardado.', NotifyType.Success);
             }, error: error => this.error(error),
         });

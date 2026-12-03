@@ -1,3 +1,4 @@
+import { AcaPlanesEstudioComponent } from './aca-planes-academicos/aca-planes-academicos.component';
 import { AcaAsignaturasComponent } from './aca-asignaturas/aca-asignaturas.component';
 import { NgModule } from '@angular/core';
 import { AcaCarrerasComponent } from './aca-carreras/aca-carreras.component';
@@ -29,6 +30,8 @@ import { AcaSeOpcionComponent } from './aca-se-opcion/aca-se-opcion.component';
 
 
 const routes: Routes = [
+  {path:'aca-planes-academicos',component:AcaPlanesEstudioComponent,canActivate:[AuthGuardService],canDeactivate:[AppCanDeactivateGuard],data:{titulo:'Planes académicos'},
+   loadChildren:()=>import('./aca-planes-academicos/aca-planes-academicos.module').then(m=>m.AcaPlanesEstudioModule)},
   {
     path: 'aca-oferta-nuevo-ingreso', component: AcaOfertaNuevoIngresoComponent,
     canActivate: [AuthGuardService], canDeactivate: [AppCanDeactivateGuard], data: { titulo: 'Oferta de nuevo ingreso' },
