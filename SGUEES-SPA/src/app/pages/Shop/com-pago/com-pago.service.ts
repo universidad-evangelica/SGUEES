@@ -149,8 +149,6 @@ export class ComPagoService {
 				colCount: 4,
 				colSpan: 1,
 				items: [
-					{ dataField: 'ANIO_PERIODO', label: { text: 'Año' }, colSpan: 1, editorOptions: soloLectura },
-					{ dataField: 'NOMBRE_MES', label: { text: 'Mes' }, colSpan: 1, editorOptions: soloLectura },
 					{ dataField: 'CORR_PAGO', label: { text: 'Corr.' }, colSpan: 1, editorOptions: soloLectura },
 					{
 						dataField: 'ESTADO_PAGO',
@@ -159,6 +157,8 @@ export class ComPagoService {
 						editorOptions: soloLectura,
 						template: 'ESTADO_PAGOLookup',
 					},
+					{ dataField: 'NOMBRE_MES', label: { text: 'Mes' }, colSpan: 1, editorOptions: soloLectura },
+					{ dataField: 'ANIO_PERIODO', label: { text: 'Año' }, colSpan: 1, editorOptions: soloLectura },
 					{
 						dataField: 'CORR_PROVEEDOR',
 						label: { text: 'Proveedor' },

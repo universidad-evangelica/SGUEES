@@ -278,7 +278,7 @@
 </dx-load-panel>
 
 <dx-popup
-	[width]="'90%'"
+	[width]="'65%'"
 	[height]="'85%'"
 	[showTitle]="true"
 	title="Documentos pendientes de pago"
@@ -333,12 +333,12 @@
 			<dxo-editing mode="cell" [allowUpdating]="true" [allowAdding]="false" [allowDeleting]="false"></dxo-editing>
 			<dxo-search-panel [visible]="true"></dxo-search-panel>
 			<dxo-filter-row [visible]="true"></dxo-filter-row>
-			<dxi-column dataField="SELECCION" caption="" dataType="boolean" [width]="80"></dxi-column>
+			<dxi-column dataField="SELECCION" caption="" dataType="boolean" [width]="125"></dxi-column>
 			<dxi-column dataField="NUMERO_DOCUMENTO" caption="No. Documento" [width]="140" [allowEditing]="false"></dxi-column>
-			<dxi-column dataField="NOMBRE_TIPO_DOC" caption="Tipo Doc." [width]="180" [allowEditing]="false"></dxi-column>
+			<dxi-column dataField="NOMBRE_TIPO_DOC" caption="Tipo Documento" [width]="180" [allowEditing]="false"></dxi-column>
 			<dxi-column dataField="FECHA_DOCUMENTO" caption="Fecha" dataType="date" [width]="110" [allowEditing]="false"></dxi-column>
 			<dxi-column dataField="TOTAL_DOCUMENTO" caption="Total" dataType="number" [width]="120" format="#,##0.00" [allowEditing]="false"></dxi-column>
-			<dxi-column dataField="SALDO_DOCUMENTO" caption="Saldo" dataType="number" [width]="120" format="#,##0.00" [allowEditing]="false"></dxi-column>
+			<dxi-column dataField="SALDO_DOCUMENTO" caption="Saldo Pendiente" dataType="number" [width]="120" format="#,##0.00" [allowEditing]="false"></dxi-column>
 		</dx-data-grid>
 	</div>
 </dx-popup>

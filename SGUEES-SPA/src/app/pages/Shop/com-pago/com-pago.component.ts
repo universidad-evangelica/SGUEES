@@ -265,10 +265,11 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 		this.consultarDetalle();
 		this.consultarConta();
 		this.sincronizarClaseMovimiento();
-		this.refrescarBotones();
 		if (!this.pagoEditable()) {
+			this.AsignaStatus(UpdateType.Not_Defined);
 			setTimeout(() => this.bloquear());
 		}
+		this.refrescarBotones();
 	}
 
 	override rowDblClick(e: any): void {
@@ -443,7 +444,7 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 			this.refrescarBotones();
 			this.readOnly = false;
 		};
-		if (this.banderaMtto === UpdateType.Add || this.banderaMtto === UpdateType.Update) {
+		if ((this.banderaMtto === UpdateType.Add || this.banderaMtto === UpdateType.Update) && this.pagoEditable()) {
 			this.confirmaCancelar(() => {
 				this.model = this.modelUpdate;
 				const vIndex = this.models.findIndex(
@@ -454,6 +455,7 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 				);
 				if (vIndex >= 0) {
 					this.models[vIndex] = this.modelUpdate;
+					this.models = [...this.models];
 				}
 				cancelRow();
 			});
@@ -658,6 +660,7 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 		}
 		data = this.normalizarPago(data);
 		this.model = data;
+		this.modelUpdate = { ...data };
 		const vIndex = this.models.findIndex(
 			(item: any) =>
 				item.ANIO_PERIODO === data.ANIO_PERIODO &&
@@ -666,12 +669,19 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 		);
 		if (vIndex >= 0) {
 			this.models[vIndex] = data;
+			this.models = [...this.models];
+		}
+		if (!this.pagoEditable()) {
+			this.AsignaStatus(UpdateType.Not_Defined);
 		}
 		this.refrescarBotones();
 		this.sincronizarClaseMovimiento();
-		if (!this.pagoEditable()) {
-			setTimeout(() => this.bloquear());
-		}
+		setTimeout(() => {
+			this.dataForm?.instance?.option('formData', this.model);
+			if (!this.pagoEditable()) {
+				this.bloquear();
+			}
+		});
 	}
 
 	consultarDetalle() {
