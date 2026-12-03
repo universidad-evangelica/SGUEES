@@ -1,4 +1,5 @@
 import { AcaAsignaturasComponent } from './aca-asignaturas/aca-asignaturas.component';
+import { AcaAsignaturasComunesComponent } from './aca-asignaturas-comunes/aca-asignaturas-comunes.component';
 import { NgModule } from '@angular/core';
 import { AcaCarrerasComponent } from './aca-carreras/aca-carreras.component';
 import { AcaOfertaNuevoIngresoComponent } from './aca-oferta-nuevo-ingreso/aca-oferta-nuevo-ingreso.component';
@@ -39,6 +40,11 @@ const routes: Routes = [
     path: 'aca-asignaturas', component: AcaAsignaturasComponent,
     canActivate: [AuthGuardService], canDeactivate: [AppCanDeactivateGuard], data: { titulo: 'Asignaturas' },
     loadChildren: () => import('./aca-asignaturas/aca-asignaturas.module').then(m => m.AcaAsignaturasModule),
+  },
+  {
+    path: 'aca-asignaturas-comunes', component: AcaAsignaturasComunesComponent,
+    canActivate: [AuthGuardService], canDeactivate: [AppCanDeactivateGuard], data: { titulo: 'Asignaturas comunes' },
+    loadChildren: () => import('./aca-asignaturas-comunes/aca-asignaturas-comunes.module').then(m => m.AcaAsignaturasComunesModule),
   },
   { path: 'aca-periodos-curso', redirectTo: '/aca-asignaturas?catalogo=periodos', pathMatch: 'full' },
   {
@@ -161,8 +167,8 @@ const routes: Routes = [
   },
   {
     path: 'aca-bec-tipo/cuestionarios',
-    loadComponent: () => import('./aca-bec-tipo/becas-cuestionarios.component').then(m=>m.BecasCuestionariosComponent),
-    canActivate:[AuthGuardService], canDeactivate:[AppCanDeactivateGuard], data:{titulo:'Cuestionario de becas',opcionPermiso:'/aca-bec-tipo'},
+    loadComponent: () => import('./aca-bec-tipo/becas-cuestionarios.component').then(m => m.BecasCuestionariosComponent),
+    canActivate: [AuthGuardService], canDeactivate: [AppCanDeactivateGuard], data: { titulo: 'Cuestionario de becas', opcionPermiso: '/aca-bec-tipo' },
   },
   {
     path: 'aca-bec-tipo',

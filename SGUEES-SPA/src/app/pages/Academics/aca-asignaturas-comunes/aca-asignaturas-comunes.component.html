@@ -1,0 +1,280 @@
+<div class="common-subjects-workspace">
+  <header class="workspace-header">
+    <div>
+      <div class="eyebrow">Académico <span>/</span> Tablas generales</div>
+      <h1>Asignaturas comunes</h1>
+      <p>Administra las materias generales del catálogo académico.</p>
+    </div>
+    <dx-button *ngIf="!draft" text="Nueva asignatura común" icon="add" type="default" [visible]="permiteAdd"
+      [disabled]="busy || !catalogosListos" (onClick)="nuevo()"></dx-button>
+  </header>
+
+  <section class="panel" *ngIf="!draft">
+    <div class="list-heading">
+      <div>
+        <h2>Asignaturas comunes</h2>
+        <p>Consulta y mantiene las asignaturas comunes del catálogo.</p>
+      </div>
+      <div class="list-summary">
+        <strong>{{ rows.length }}</strong> asignaturas registradas
+      </div>
+    </div>
+    <dx-data-grid class="common-grid" [dataSource]="rows" keyExpr="CORR_ASIGNATURA_COMUN" [showBorders]="false"
+      [showRowLines]="true" [columnAutoWidth]="true" [height]="'min(590px, 65vh)'"
+      noDataText="No hay asignaturas comunes registradas.">
+      <dxo-paging [pageSize]="10"></dxo-paging>
+      <dxo-pager [visible]="true" [showInfo]="true" [showPageSizeSelector]="true"
+        [allowedPageSizes]="[10, 25, 50]"></dxo-pager>
+      <dxo-search-panel [visible]="true" [width]="280" placeholder="Buscar código o asignatura…"></dxo-search-panel>
+      <dxo-toolbar>
+        <dxi-item location="before"><span class="results-count">{{ rows.length }} asignaturas
+            <span *ngIf="busy" role="status">· Actualizando…</span></span></dxi-item>
+        <dxi-item name="searchPanel" location="after"></dxi-item>
+      </dxo-toolbar>
+      <dxi-column caption="Acciones" cellTemplate="acciones" [width]="100" [allowHiding]="false"></dxi-column>
+      <dxi-column dataField="CODIGO_ASIGNATURA_COMUN" caption="Código" [width]="130" [allowHiding]="false"></dxi-column>
+      <dxi-column dataField="NOMBRE_ASIGNATURA_COMUN" caption="Asignatura" [minWidth]="240"
+        [allowHiding]="false"></dxi-column>
+      <dxi-column dataField="UNIDADES_VALORATIVAS" caption="UV" dataType="number" [width]="70"
+        alignment="center"></dxi-column>
+      <dxi-column dataField="NOMBRE_PERIODO" caption="Período" [width]="140"></dxi-column>
+      <dxi-column dataField="ACTIVO" caption="Estado" dataType="boolean" [width]="100"
+        cellTemplate="estado"></dxi-column>
+      <div *dxTemplate="let cell of 'acciones'" class="row-actions">
+        <dx-button icon="edit" hint="Editar asignatura común"
+          [elementAttr]="{ 'aria-label': 'Editar asignatura común' }" stylingMode="text" [visible]="permiteEdit"
+          [disabled]="busy" (onClick)="editar(cell.data)"></dx-button>
+      </div>
+      <div *dxTemplate="let cell of 'estado'">
+        <span class="badge" [class.badge-active]="cell.value" [class.badge-muted]="!cell.value">
+          {{ cell.value ? "Activa" : "Inactiva" }}
+        </span>
+      </div>
+    </dx-data-grid>
+  </section>
+
+  <section class="panel editor" *ngIf="draft">
+    <div class="editor-heading">
+      <div>
+        <h2>
+          {{
+          draft.CORR_ASIGNATURA_COMUN
+          ? "Editar asignatura común"
+          : "Nueva asignatura común"
+          }}
+        </h2>
+        <p>
+          Define el concepto común y relaciónalo con las asignaturas de cada
+          carrera.
+        </p>
+      </div>
+      <dx-button text="Volver al listado" icon="back" [disabled]="busy" (onClick)="cancelar()"></dx-button>
+    </div>
+
+    <!-- motivo: separa los datos del concepto común de la asociación de sus variantes curriculares. -->
+    <nav class="editor-stepper" role="tablist" aria-label="Configuración de asignatura común">
+      <button type="button" role="tab" id="datos-comunes-tab" aria-controls="datos-comunes-panel"
+        [attr.aria-selected]="paso === 0" [class.selected]="paso === 0" [disabled]="busy" (click)="cambiarPaso(0)">
+        <span class="step-number">1</span>
+        <span class="step-copy"><span class="step-title">Datos generales</span><span class="step-description">Código,
+            nombre y configuración</span></span>
+      </button>
+      <button type="button" role="tab" id="carreras-comunes-tab" aria-controls="carreras-comunes-panel"
+        [attr.aria-selected]="paso === 1" [class.selected]="paso === 1"
+        [disabled]="busy || !draft.CORR_ASIGNATURA_COMUN" (click)="cambiarPaso(1)">
+        <span class="step-number">2</span>
+        <span class="step-copy"><span class="step-title">Carreras y Facultades</span><span
+            class="step-description">Facultades, carreras y asignaturas</span></span>
+        <span class="step-count">{{ materiasAsociadas.length }} vinculadas</span>
+      </button>
+      <div class="step-summary" role="presentation">
+        <span>Código:</span><strong>{{ draft.CODIGO_ASIGNATURA_COMUN || "Pendiente" }}</strong>
+        <span class="save-state" [class.saved]="draft.CORR_ASIGNATURA_COMUN && !datosPendientes"
+          [class.pending]="datosPendientes">
+          {{
+          !draft.CORR_ASIGNATURA_COMUN
+          ? "Sin guardar"
+          : datosPendientes
+          ? "Cambios pendientes"
+          : "Guardada"
+          }}
+        </span>
+      </div>
+    </nav>
+
+    <!-- motivo: el segundo paso requiere que el concepto común ya tenga identificador persistido. -->
+    <section *ngIf="paso === 0" id="datos-comunes-panel" class="form-section" role="tabpanel"
+      aria-labelledby="datos-comunes-tab" tabindex="0">
+      <h3>Datos generales</h3>
+      <dx-form #formulario [formData]="draft" [colCount]="4" labelLocation="top" [disabled]="busy"
+        (onFieldDataChanged)="marcarDatosPendientes()">
+        <dxo-col-count-by-screen [xs]="1" [sm]="2" [md]="4" [lg]="4"></dxo-col-count-by-screen>
+        <dxi-item dataField="CODIGO_ASIGNATURA_COMUN" [label]="{ text: 'Código de asignatura' }" [editorOptions]="{
+            maxLength: 30,
+            readOnly: draft.CORR_ASIGNATURA_COMUN > 0,
+          }">
+          <dxi-validation-rule type="required"></dxi-validation-rule>
+        </dxi-item>
+        <dxi-item dataField="ALIAS" [label]="{ text: 'Alias (opcional)' }"
+          [editorOptions]="{ maxLength: 60 }"></dxi-item>
+        <dxi-item dataField="FECHA_APERTURA" editorType="dxDateBox" [label]="{ text: 'Fecha de apertura' }"
+          [editorOptions]="{
+            type: 'date',
+            dateSerializationFormat: 'yyyy-MM-dd',
+            displayFormat: 'dd/MM/yyyy',
+          }">
+          <dxi-validation-rule type="required"></dxi-validation-rule>
+        </dxi-item>
+        <dxi-item dataField="ACTIVO" editorType="dxCheckBox" [label]="{ text: 'Activa' }"></dxi-item>
+        <dxi-item dataField="NOMBRE_ASIGNATURA_COMUN" [colSpan]="4" [label]="{ text: 'Nombre de la asignatura' }"
+          [editorOptions]="{ maxLength: 250 }">
+          <dxi-validation-rule type="required"></dxi-validation-rule>
+        </dxi-item>
+        <dxi-item dataField="UNIDADES_VALORATIVAS" editorType="dxNumberBox" [label]="{ text: 'Unidades valorativas' }"
+          [editorOptions]="{ min: 0, max: 9999.99, format: '#0.##' }">
+          <dxi-validation-rule type="required" message="Ingrese las UV; puede indicar 0."></dxi-validation-rule>
+        </dxi-item>
+        <dxi-item dataField="CORR_PERIODO_CURSO" editorType="dxSelectBox"
+          [label]="{ text: 'Período de curso habitual' }" [editorOptions]="{
+            dataSource: periodosDisponibles,
+            valueExpr: 'CORR_PERIODO_CURSO',
+            displayExpr: 'NOMBRE_PERIODO',
+            searchEnabled: true,
+          }">
+          <dxi-validation-rule type="required"></dxi-validation-rule>
+        </dxi-item>
+        <dxi-item dataField="CORR_TIPO_PRACTICA" editorType="dxSelectBox" [colSpan]="2"
+          [label]="{ text: 'Práctica o taller (opcional)' }" [editorOptions]="{
+            dataSource: tiposDisponibles,
+            valueExpr: 'CORR_TIPO_PRACTICA',
+            displayExpr: 'NOMBRE_TIPO',
+            searchEnabled: true,
+            showClearButton: true,
+            placeholder: 'No aplica',
+          }"></dxi-item>
+      </dx-form>
+      <p class="ayuda">{{ cobroPractica }}</p>
+      <div class="actions">
+        <dx-button text="Guardar asignatura" icon="save" type="default"
+          [visible]="draft.CORR_ASIGNATURA_COMUN ? permiteEdit : permiteAdd" [disabled]="busy"
+          (onClick)="guardar()"></dx-button>
+        <dx-button text="Cancelar" [disabled]="busy" (onClick)="cancelar()"></dx-button>
+      </div>
+    </section>
+
+    <!-- motivo: vincula cada código de carrera al mismo concepto y muestra los planes del registro concreto. -->
+    <section *ngIf="paso === 1" id="carreras-comunes-panel" class="form-section association-panel" role="tabpanel"
+      aria-labelledby="carreras-comunes-tab" tabindex="0">
+      <div class="association-heading">
+        <div>
+          <h3>Carreras y facultades vinculadas</h3>
+          <p>
+            Selecciona asignaturas concretas. Su facultad, carrera y planes se
+            obtienen del catálogo académico.
+          </p>
+        </div>
+        <dx-button text="Actualizar" icon="refresh" [disabled]="busy" (onClick)="cargarMaterias()"></dx-button>
+      </div>
+
+      <div class="association-filters">
+        <label>Facultad
+          <dx-select-box [dataSource]="facultadesMateria" valueExpr="id" displayExpr="nombre"
+            [(value)]="filtroFacultadMateria" [searchEnabled]="true" [showClearButton]="true"
+            placeholder="Todas las facultades" [disabled]="busy"
+            [inputAttr]="{ 'aria-label': 'Filtrar asignaturas por facultad' }"
+            (onValueChanged)="cambioFacultadMateria($event)"></dx-select-box>
+        </label>
+        <label>Carrera
+          <dx-select-box [dataSource]="carrerasMateria" valueExpr="id" displayExpr="nombre"
+            [(value)]="filtroCarreraMateria" [searchEnabled]="true" [showClearButton]="true"
+            placeholder="Todas las carreras" [disabled]="busy || !filtroFacultadMateria"
+            [inputAttr]="{ 'aria-label': 'Filtrar asignaturas por carrera' }"
+            (onValueChanged)="cambioCarreraMateria($event)"></dx-select-box>
+        </label>
+        <label class="subject-picker">Asignatura concreta
+          <dx-select-box [dataSource]="materiasDisponibles" valueExpr="CORR_ASIGNATURA" displayExpr="ETIQUETA"
+            [(value)]="materiaParaAsociar" [searchEnabled]="true" [showClearButton]="true"
+            placeholder="Selecciona código y carrera" [searchExpr]="[
+              'CODIGO_ASIGNATURA',
+              'NOMBRE_ASIGNATURA',
+              'NOMBRE_CARRERA',
+            ]" searchMode="contains" noDataText="No hay asignaturas disponibles con los filtros actuales"
+            [dropDownOptions]="{ width: '100%', maxHeight: 420 }" itemTemplate="asignaturaDisponible" [disabled]="
+              busy ||
+              !permiteEdit ||
+              !draft.ACTIVO ||
+              !materiasCargadas ||
+              !filtroFacultadMateria
+            " [inputAttr]="{
+              'aria-label': 'Seleccionar asignatura concreta para asociar',
+              title: materiaSeleccionadaEtiqueta,
+            }">
+            <div *dxTemplate="let materia of 'asignaturaDisponible'" class="subject-option">
+              <div class="subject-option-code" [title]="materia.CODIGO_ASIGNATURA">
+                {{ materia.CODIGO_ASIGNATURA }}
+              </div>
+              <div class="subject-option-name" [title]="materia.NOMBRE_ASIGNATURA">
+                {{ materia.NOMBRE_ASIGNATURA }}
+              </div>
+              <div class="subject-option-career" [title]="materia.NOMBRE_CARRERA">
+                {{ materia.NOMBRE_CARRERA }}
+              </div>
+            </div>
+          </dx-select-box>
+        </label>
+        <dx-button text="Asociar asignatura" icon="link" type="default" [visible]="permiteEdit"
+          [disabled]="busy || !draft.ACTIVO || !materiaParaAsociar" (onClick)="asociarMateria()"></dx-button>
+      </div>
+
+      <p class="ayuda">
+        Una asignatura concreta conserva su propio código. Los planes visibles
+        son los que ya tiene asociados; si un plan usa otro código, selecciona
+        el registro de asignatura correspondiente.
+      </p>
+
+      <div *ngIf="materiasAsociadas.length === 0" class="association-empty" role="status">
+        Aún no hay asignaturas de carrera asociadas. Selecciona una asignatura
+        concreta y pulsa
+        <strong>Asociar asignatura</strong> para agregarla a este registro.
+      </div>
+      <dx-data-grid *ngIf="materiasAsociadas.length > 0" class="association-grid" [dataSource]="materiasAsociadas"
+        keyExpr="CORR_ASIGNATURA" [showBorders]="false" [showRowLines]="true" [columnAutoWidth]="false"
+        [wordWrapEnabled]="true" [height]="'min(430px, 55vh)'"
+        noDataText="Todavía no hay asignaturas de carrera vinculadas.">
+        <dxo-paging [pageSize]="10"></dxo-paging>
+        <dxo-pager [visible]="true" [showInfo]="true" [showPageSizeSelector]="true"
+          [allowedPageSizes]="[10, 25, 50]"></dxo-pager>
+        <dxi-column caption="Acciones" cellTemplate="accionesMateria" [width]="120" [allowHiding]="false"></dxi-column>
+        <dxi-column dataField="CODIGO_ASIGNATURA" caption="Código" [width]="130" [allowHiding]="false"></dxi-column>
+        <dxi-column dataField="NOMBRE_ASIGNATURA" caption="Asignatura" [minWidth]="220"
+          [allowHiding]="false"></dxi-column>
+        <dxi-column dataField="NOMBRE_CARRERA" caption="Carrera" [minWidth]="180"></dxi-column>
+        <dxi-column dataField="NOMBRE_FACULTAD" caption="Facultad" [minWidth]="180"></dxi-column>
+        <dxi-column dataField="UNIDADES_VALORATIVAS" caption="UV" dataType="number" [width]="75"
+          alignment="center"></dxi-column>
+        <dxi-column dataField="PLANES" caption="Planes académicos" [minWidth]="220"
+          cellTemplate="planesMateria"></dxi-column>
+        <dxi-column dataField="ACTIVO" caption="Estado" [width]="100" cellTemplate="estadoMateria"></dxi-column>
+        <div *dxTemplate="let cell of 'accionesMateria'" class="row-actions">
+          <dx-button icon="trash" hint="Retirar asignatura común"
+            [elementAttr]="{ 'aria-label': 'Retirar asignatura común' }" stylingMode="text" [visible]="permiteEdit"
+            [disabled]="busy" (onClick)="quitarMateria(cell.data)"></dx-button>
+        </div>
+        <div *dxTemplate="let cell of 'planesMateria'">
+          {{ cell.data.PLANES || "Sin plan asociado" }}
+        </div>
+        <div *dxTemplate="let cell of 'estadoMateria'">
+          <span class="badge" [class.badge-active]="cell.value" [class.badge-muted]="!cell.value">
+            {{ cell.value ? "Activa" : "Inactiva" }}
+          </span>
+        </div>
+      </dx-data-grid>
+      <p class="results-count">
+        {{ materiasAsociadas.length }} variantes curriculares vinculadas
+      </p>
+    </section>
+  </section>
+</div>
+
+<dx-load-panel [visible]="busy" [showIndicator]="true" [showPane]="true" [shading]="true"
+  shadingColor="rgba(0,0,0,0.2)"></dx-load-panel>

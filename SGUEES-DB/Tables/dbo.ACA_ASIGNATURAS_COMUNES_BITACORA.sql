@@ -1,0 +1,25 @@
+-- Bitácora exclusiva para las asignaturas comunes y sus asociaciones.
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[ACA_ASIGNATURAS_COMUNES_BITACORA]
+(
+    [ID_BITACORA] [bigint] IDENTITY(1,1) NOT NULL,
+    [CORR_EMPRESA] [int] NOT NULL,
+    [ENTIDAD] [varchar](30) NOT NULL,
+    [ID_REGISTRO] [int] NOT NULL,
+    [OPERACION] [varchar](20) NOT NULL,
+    [USUARIO] [varchar](50) NOT NULL,
+    [ESTACION] [varchar](100) NOT NULL,
+    [FECHA] [datetime2] NOT NULL,
+    [DATOS_ANTES] [nvarchar](max) NULL,
+    [DATOS_DESPUES] [nvarchar](max) NOT NULL,
+    CONSTRAINT [PK_ACA_ASIG_COMUNES_BITACORA] PRIMARY KEY CLUSTERED ([ID_BITACORA] ASC)
+);
+GO
+
+ALTER TABLE [dbo].[ACA_ASIGNATURAS_COMUNES_BITACORA]
+    ADD CONSTRAINT [DF_ACA_ASIG_COMUNES_BITACORA_FECHA] DEFAULT (sysdatetime()) FOR [FECHA];
+GO

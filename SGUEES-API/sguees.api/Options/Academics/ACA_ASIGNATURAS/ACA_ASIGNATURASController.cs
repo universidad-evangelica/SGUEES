@@ -37,7 +37,7 @@ namespace sguees.Controllers
             return result.Result ? Ok(result) : BadRequest(result);
         }
 
-        [HttpGet("Carreras"), Authorize(Policy = "/aca-asignaturas|R")]
+        [HttpGet("Carreras"), Authorize(Policy = "/aca-asignaturas,/aca-asignaturas-comunes|R")]
         public Task<CResult> Carreras() => service.Carreras(Empresa);
 
         [HttpGet("Practicas"), Authorize(Policy = "/aca-asignaturas|R")]

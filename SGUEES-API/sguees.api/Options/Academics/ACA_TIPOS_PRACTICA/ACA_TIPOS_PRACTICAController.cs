@@ -16,7 +16,7 @@ namespace sguees.Controllers
         private int Empresa => int.TryParse(User.FindFirstValue("CORR_EMPRESA"), out var empresa) ? empresa : 0;
         private string Usuario => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.Identity?.Name;
 
-        [HttpGet("GetAll"), Authorize(Policy = "/aca-tipos-practica,/aca-asignaturas|R")]
+        [HttpGet("GetAll"), Authorize(Policy = "/aca-tipos-practica,/aca-asignaturas,/aca-asignaturas-comunes|R")]
         public Task<CResult> GetAll([FromQuery] ACA_TIPOS_PRACTICAParam data)
         {
             data.CORR_EMPRESA = Empresa;
