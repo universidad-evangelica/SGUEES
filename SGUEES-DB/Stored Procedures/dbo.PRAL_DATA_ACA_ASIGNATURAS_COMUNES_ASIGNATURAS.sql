@@ -1,0 +1,112 @@
+-- Qué hace: lista las asignaturas vinculadas o disponibles para una asignatura común.
+-- Cómo lo hace: permite cualquier materia al inicio y luego filtra por el nombre de la primera vinculada.
+CREATE OR ALTER PROCEDURE dbo.PRAL_DATA_ACA_ASIGNATURAS_COMUNES_ASIGNATURAS
+    @CORR_EMPRESA int,
+    @CORR_ASIGNATURA_COMUN int
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM dbo.ACA_ASIGNATURAS_COMUNES
+        WHERE CORR_EMPRESA = @CORR_EMPRESA
+          AND CORR_ASIGNATURA_COMUN = @CORR_ASIGNATURA_COMUN
+    )
+        THROW 51000, N'La asignatura común no pertenece a la empresa de la sesión.', 1;
+
+    DECLARE @NOMBRE_ASIGNATURA_BASE nvarchar(250);
+
+    SELECT TOP (1)
+        @NOMBRE_ASIGNATURA_BASE = LTRIM(RTRIM(A0.NOMBRE_ASIGNATURA))
+    FROM dbo.ACA_ASIGNATURAS_COMUNES_DETALLES D0
+    INNER JOIN dbo.ACA_ASIGNATURAS A0
+        ON A0.CORR_ASIGNATURA = D0.CORR_ASIGNATURA
+    WHERE D0.CORR_EMPRESA = @CORR_EMPRESA
+      AND D0.CORR_ASIGNATURA_COMUN = @CORR_ASIGNATURA_COMUN
+    ORDER BY D0.CORR_ASIGNATURA_COMUN_ASIGNATURA;
+
+    SELECT
+        D.CORR_ASIGNATURA_COMUN_ASIGNATURA,
+        A.CORR_ASIGNATURA,
+        A.CORR_CARRERA,
+        C.CORR_FACULTAD,
+        F.NOMBRE_FACULTAD,
+        C.NOMBRE_CARRERA,
+        A.CODIGO_ASIGNATURA,
+        A.NOMBRE_ASIGNATURA,
+        A.UNIDADES_VALORATIVAS,
+        A.ACTIVO,
+        CONVERT(bit, CASE WHEN D.CORR_ASIGNATURA_COMUN = @CORR_ASIGNATURA_COMUN THEN 1 ELSE 0 END) AS ASOCIADO,
+        CONVERT(bit, CASE
+            WHEN D.CORR_ASIGNATURA_COMUN IS NOT NULL
+             AND D.CORR_ASIGNATURA_COMUN <> @CORR_ASIGNATURA_COMUN THEN 1
+            ELSE 0
+        END) AS ASIGNADA_A_OTRA_COMUN,
+        (SELECT COUNT(*)
+         FROM dbo.ACA_PLANES_ASIGNATURAS PA
+         WHERE PA.CORR_ASIGNATURA = A.CORR_ASIGNATURA
+           AND PA.ACTIVO = 1) AS CANTIDAD_PLANES,
+        STUFF
+        (
+            (
+                SELECT N', ' + P.CODIGO_PLAN + N' (' + CONVERT(nvarchar(4), P.ANIO_PLAN) + N')'
+                FROM dbo.ACA_PLANES_ASIGNATURAS PA
+                INNER JOIN dbo.ACA_PLANES_ACADEMICOS P
+                    ON P.CORR_PLAN_ACADEMICO = PA.CORR_PLAN_ACADEMICO
+                WHERE PA.CORR_ASIGNATURA = A.CORR_ASIGNATURA
+                  AND PA.ACTIVO = 1
+                ORDER BY P.ANIO_PLAN DESC, P.CODIGO_PLAN
+                FOR XML PATH(''), TYPE
+            ).value('.', 'nvarchar(max)'),
+            1,
+            2,
+            N''
+        ) AS PLANES
+    FROM dbo.ACA_ASIGNATURAS A
+    INNER JOIN dbo.ACA_ASIGNATURAS_COMUNES AC
+        ON AC.CORR_EMPRESA = @CORR_EMPRESA
+       AND AC.CORR_ASIGNATURA_COMUN = @CORR_ASIGNATURA_COMUN
+    INNER JOIN dbo.ACA_CARRERAS C
+        ON C.CORR_CARRERA = A.CORR_CARRERA
+       AND C.CORR_EMPRESA = A.CORR_EMPRESA
+    INNER JOIN dbo.ACA_FACULTADES F
+        ON F.CORR_FACULTAD = C.CORR_FACULTAD
+       AND F.CORR_EMPRESA = C.CORR_EMPRESA
+    LEFT JOIN dbo.V_ACA_ASIGNATURAS_CARRERAS VC
+        ON VC.CORR_EMPRESA = A.CORR_EMPRESA
+       AND VC.CORR_CARRERA = A.CORR_CARRERA
+    LEFT JOIN dbo.ACA_ASIGNATURAS_COMUNES_DETALLES D
+        ON D.CORR_EMPRESA = A.CORR_EMPRESA
+       AND D.CORR_ASIGNATURA = A.CORR_ASIGNATURA
+    WHERE A.CORR_EMPRESA = @CORR_EMPRESA
+      AND A.CORR_CARRERA IS NOT NULL
+      AND A.ES_GENERAL = 0
+      AND
+      (
+          D.CORR_ASIGNATURA_COMUN = @CORR_ASIGNATURA_COMUN
+          OR
+          (
+              A.ACTIVO = 1
+              AND VC.ACTIVO = 1
+              AND D.CORR_ASIGNATURA_COMUN IS NULL
+              AND
+              (
+                  @NOMBRE_ASIGNATURA_BASE IS NULL
+                  OR CHARINDEX
+                     (
+                         @NOMBRE_ASIGNATURA_BASE COLLATE Latin1_General_100_CI_AI,
+                         LTRIM(RTRIM(A.NOMBRE_ASIGNATURA)) COLLATE Latin1_General_100_CI_AI
+                     ) > 0
+                  OR CHARINDEX
+                     (
+                         LTRIM(RTRIM(A.NOMBRE_ASIGNATURA)) COLLATE Latin1_General_100_CI_AI,
+                         @NOMBRE_ASIGNATURA_BASE COLLATE Latin1_General_100_CI_AI
+                     ) > 0
+              )
+          )
+      )
+    ORDER BY F.NOMBRE_FACULTAD, C.NOMBRE_CARRERA, A.CODIGO_ASIGNATURA;
+END;
+GO
