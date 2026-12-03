@@ -1,7 +1,7 @@
 <section class="oferta-admision" aria-label="Configuración de la oferta">
- <div class="filtros">
+ <div class="filtros" [class.sin-facultad]="facultadFiltro !== null">
   <label>Sede<select [value]="sedeId" [disabled]="cargando" (change)="cambiarSede($any($event.target).value)"><option *ngFor="let s of sedesActivas" [value]="s.CORR_SEDE">{{s.NOMBRE_SEDE}}</option></select></label>
-  <label>Facultad<select [value]="facultadId" [disabled]="cargando" (change)="filtrarFacultad($any($event.target).value)"><option value="0">Todas las facultades</option><option *ngFor="let f of facultades" [value]="f.id">{{f.nombre}}</option></select></label>
+  <label *ngIf="facultadFiltro === null">Facultad<select [value]="facultadId" [disabled]="cargando" (change)="filtrarFacultad($any($event.target).value)"><option value="0">Todas las facultades</option><option *ngFor="let f of facultades" [value]="f.id">{{f.nombre}}</option></select></label>
   <label class="publicacion"><span>Disponibilidad en el portal</span><span><input type="checkbox" [checked]="publicarEnAdmision" [disabled]="!editando || ciclo.CORR_AREA_ACADEMICA!==5" (change)="cambiarPublicacion($any($event.target).checked)"/>Publicar en nuevo ingreso</span></label>
  </div>
  <div class="barra-oferta">

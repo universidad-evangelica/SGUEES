@@ -6,7 +6,8 @@ namespace sguees.Models
     {
         public int CORR_ASIGNATURA { get; set; }
         public int CORR_EMPRESA { get; set; }
-        public int CORR_CARRERA { get; set; }
+        public int? CORR_CARRERA { get; set; }
+        public bool ES_GENERAL { get; set; }
         public string CODIGO_ASIGNATURA { get; set; }
         public string ALIAS { get; set; }
         public string NOMBRE_ASIGNATURA { get; set; }

@@ -1,5 +1,6 @@
 export interface Asignatura {
     CORR_ASIGNATURA: number;
+    ES_GENERAL: boolean;
     CORR_EMPRESA?: number;
     CORR_CARRERA: number | null;
     CORR_FACULTAD: number | null;
@@ -27,6 +28,8 @@ export interface CarreraAsignatura {
     ACTIVO: boolean;
 }
 export interface PlanAsignatura {
+    ASIGNADA_OTRO_PLAN: boolean;
+    NOMBRE_CARRERA?: string;
     CORR_PLAN_ACADEMICO: number;
     CODIGO_PLAN: string;
     ANIO_PLAN: number;

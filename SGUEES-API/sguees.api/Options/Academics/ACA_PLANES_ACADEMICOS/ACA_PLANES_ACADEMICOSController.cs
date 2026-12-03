@@ -11,21 +11,21 @@ namespace sguees.Controllers
     [Authorize]
     [ApiController]
     [Route("[controller]")]
-    public class ACA_PLANES_ACADEMICOSController : ControllerBase
+    public partial class ACA_PLANES_ACADEMICOSController : ControllerBase
     {
         private readonly IACA_PLANES_ACADEMICOSService _service;
         public ACA_PLANES_ACADEMICOSController(IACA_PLANES_ACADEMICOSService service){_service=service;}
         private int Empresa=>int.TryParse(User.FindFirstValue("CORR_EMPRESA"),out var id)?id:0;
         [HttpGet("GetAll")]
-        [Authorize(Policy="/aca-carreras|R")]
+        [Authorize(Policy="/aca-planes-academicos|R")]
         public Task<CResult> GetAll([FromQuery] ACA_PLANES_ACADEMICOSParam data)
         {data.CORR_EMPRESA=Empresa;return _service.GetAllAsync(data);}
         [HttpGet("GetModalidades")]
-        [Authorize(Policy="/aca-carreras|R")]
+        [Authorize(Policy="/aca-planes-academicos|R")]
         public Task<CResult> GetModalidades([FromQuery] ACA_PLANES_ACADEMICOSParam data)
         {data.CORR_EMPRESA=Empresa;return _service.GetModalidadesAsync(data);}
         [HttpPost]
-        [Authorize(Policy="/aca-carreras|C")]
+        [Authorize(Policy="/aca-planes-academicos|C")]
         public async Task<IActionResult> Post(ACA_PLANES_ACADEMICOSTable data)
         {
             data.CORR_EMPRESA=Empresa;
@@ -33,7 +33,7 @@ namespace sguees.Controllers
             return result.Result?StatusCode(201,result):BadRequest(result);
         }
         [HttpPut]
-        [Authorize(Policy="/aca-carreras|U")]
+        [Authorize(Policy="/aca-planes-academicos|U")]
         public async Task<IActionResult> Put(ACA_PLANES_ACADEMICOSTable data)
         {
             this.ApplyQueryKeys(data,nameof(data.CORR_CARRERA),nameof(data.CORR_PLAN_ACADEMICO));
@@ -42,7 +42,7 @@ namespace sguees.Controllers
             return result.Result?Ok(result):BadRequest(result);
         }
         [HttpPut("CambiarVigencia")]
-        [Authorize(Policy="/aca-carreras|U")]
+        [Authorize(Policy="/aca-planes-academicos|U")]
         public async Task<IActionResult> CambiarVigencia(ACA_PLANES_ACADEMICOSTable data)
         {
             this.ApplyQueryKeys(data,nameof(data.CORR_CARRERA),nameof(data.CORR_PLAN_ACADEMICO));

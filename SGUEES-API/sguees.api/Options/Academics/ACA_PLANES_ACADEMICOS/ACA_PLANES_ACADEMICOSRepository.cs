@@ -9,7 +9,7 @@ using Microsoft.Extensions.Configuration;
 using sguees.Models;
 namespace sguees.Repositories
 {
-    public class ACA_PLANES_ACADEMICOSRepository : BaseRepository<ACA_PLANES_ACADEMICOSTable>, IACA_PLANES_ACADEMICOSRepository
+    public partial class ACA_PLANES_ACADEMICOSRepository : BaseRepository<ACA_PLANES_ACADEMICOSTable>, IACA_PLANES_ACADEMICOSRepository
     {
         public ACA_PLANES_ACADEMICOSRepository(IConfiguration config)
             :base(config.GetConnectionString("defaultConnection"),config["DbProvider:defaultProvider"]) { }

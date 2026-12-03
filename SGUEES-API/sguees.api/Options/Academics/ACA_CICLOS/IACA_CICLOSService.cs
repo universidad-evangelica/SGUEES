@@ -5,6 +5,7 @@ namespace sguees.Services
 {
     public interface IACA_CICLOSService
     {
+        Task<CResult> FacultadesOfertaAdmision(int empresa);
         Task<CResult> OfertaAdmision(int empresa, int id, int sede);
         Task<CResult> GuardarOfertaAdmision(int empresa, ACA_ADMISION_OFERTAInput input, string user, string station);
         Task<CResult> Areas(int empresa);

@@ -6,7 +6,7 @@ namespace sguees.Models
     {
         public string NOMBRE_TIPO_PRACTICA { get; set; }
         public bool HABILITA_COBROS_ADICIONALES { get; set; }
-        public int CORR_FACULTAD { get; set; }
+        public int? CORR_FACULTAD { get; set; }
         public string NOMBRE_FACULTAD { get; set; }
         public string NOMBRE_CARRERA { get; set; }
         public string NOMBRE_PERIODO { get; set; }

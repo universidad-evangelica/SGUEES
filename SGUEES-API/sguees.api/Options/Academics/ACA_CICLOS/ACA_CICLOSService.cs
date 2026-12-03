@@ -8,6 +8,9 @@ namespace sguees.Services
     {
         private readonly IACA_CICLOSRepository repo;
         public ACA_CICLOSService(IACA_CICLOSRepository repo) { this.repo = repo; }
+        public Task<CResult> FacultadesOfertaAdmision(int empresa) => empresa > 0
+            ? repo.FacultadesOfertaAdmision(empresa)
+            : Task.FromResult(new CResult { ErrorCode = 51000, ErrorMessage = "No se encontró empresa en la sesión." });
         public Task<CResult> OfertaAdmision(int empresa, int id, int sede) => repo.OfertaAdmision(empresa, id, sede);
         public Task<CResult> GuardarOfertaAdmision(int empresa, ACA_ADMISION_OFERTAInput input, string user, string station)
         {

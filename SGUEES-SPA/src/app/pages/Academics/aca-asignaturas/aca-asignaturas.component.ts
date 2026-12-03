@@ -41,6 +41,7 @@ export class AcaAsignaturasComponent extends CBaseComponent implements OnInit, O
     draft: Asignatura | null = null;
     busy = false;
     catalogosListos = false;
+    readonly alcances=[{id:true,nombre:'General'},{id:false,nombre:'Específica'}];
     filtro = 'TODAS';
     filtros = [{ id: 'TODAS', nombre: 'Todas' }, { id: 'CON', nombre: 'Con plan' }, { id: 'SIN', nombre: 'Sin plan' }];
     planes: PlanAsignatura[] = [];
@@ -79,11 +80,14 @@ export class AcaAsignaturasComponent extends CBaseComponent implements OnInit, O
             }, error: e => this.error(e) });
     }
     filtrar(): void {
-        this.visibles = this.rows.filter(r => (!this.filtroFacultad || r.CORR_FACULTAD === this.filtroFacultad)
-            && (!this.filtroCarrera || r.CORR_CARRERA === this.filtroCarrera)
+        this.visibles = this.rows.filter(r => (!this.filtroFacultad || r.ES_GENERAL || r.CORR_FACULTAD === this.filtroFacultad)
+            && (!this.filtroCarrera || r.ES_GENERAL || r.CORR_CARRERA === this.filtroCarrera)
             && (this.filtro === 'TODAS' || (this.filtro === 'CON' ? (r.CANTIDAD_PLANES ?? 0) > 0 : (r.CANTIDAD_PLANES ?? 0) === 0)));
     }
-    filtrarFacultad(): void {
+    filtrarCarrera(value:number|null):void {this.filtroCarrera=value ? Number(value) : null;this.filtrar();}
+    filtrarAsociacion(value:string):void {this.filtro=value;this.filtrar();}
+    filtrarFacultad(value:number|null=this.filtroFacultad): void {
+        this.filtroFacultad=value ? Number(value) : null;
         this.filtroCarrera = null;
         this.carrerasFiltro = this.carreras.filter(carrera => !this.filtroFacultad || carrera.CORR_FACULTAD === this.filtroFacultad);
         this.filtrar();
@@ -94,7 +98,7 @@ export class AcaAsignaturasComponent extends CBaseComponent implements OnInit, O
             return;
         const d = new Date();
         const fecha = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        this.draft = { CORR_ASIGNATURA: 0, CORR_CARRERA: null, CORR_FACULTAD: null, CODIGO_ASIGNATURA: '', ALIAS: null, NOMBRE_ASIGNATURA: '', UNIDADES_VALORATIVAS: null, FECHA_APERTURA: fecha, CORR_PERIODO_CURSO: null, ACTIVO: true };
+        this.draft = { CORR_ASIGNATURA: 0, ES_GENERAL: false, CORR_CARRERA: null, CORR_FACULTAD: null, CODIGO_ASIGNATURA: '', ALIAS: null, NOMBRE_ASIGNATURA: '', UNIDADES_VALORATIVAS: null, FECHA_APERTURA: fecha, CORR_PERIODO_CURSO: null, ACTIVO: true };
         this.prepararEditor();
     }
     editar(row: Asignatura): void { if (!this.permiteEdit || this.busy || !this.catalogosListos)
@@ -110,6 +114,7 @@ export class AcaAsignaturasComponent extends CBaseComponent implements OnInit, O
         this.tiposDisponibles=this.tiposPractica.filter(t=>t.ACTIVO||t.CORR_TIPO_PRACTICA===this.draft!.CORR_TIPO_PRACTICA);
         this.actualizarCarreras();
     }
+    cambioGeneral = (e:{value:boolean}):void => {if(this.draft)this.draft.ES_GENERAL=e.value;};
     cambioFacultad = (e: {
         value: number | null;
     }): void => {
@@ -164,8 +169,9 @@ export class AcaAsignaturasComponent extends CBaseComponent implements OnInit, O
             else
                 this.error(r); }, error: e => this.error(e) });
     }
+    get planActual():PlanAsignatura|undefined {return this.planes.find(p=>p.ASOCIADO);}
     async cambiarPlan(row: PlanAsignatura): Promise<void> {
-        if (!this.permiteEdit || this.busy || !this.asignaturaPlanes || row.EN_USO)
+        if (!this.permiteEdit || this.busy || !this.asignaturaPlanes || row.EN_USO || (!row.ASOCIADO && row.ASIGNADA_OTRO_PLAN))
             return;
         const asignatura = this.asignaturaPlanes;
         if (!await confirm(`${row.ASOCIADO ? 'Retirar del' : 'Asociar al'} plan ${row.CODIGO_PLAN}?`, 'Planes de la asignatura'))

@@ -131,7 +131,8 @@ export class AcaCarrerasComponent extends CBaseComponent implements OnInit {
                 const row = data.find(c => c.CORR_CARRERA === carrera);
                 if (!row) { this.notifyFx('La carrera solicitada no está disponible en su empresa.', NotifyType.Warning); return; }
                 this.rowDblClick({ data: row });
-                this.tabSeleccionada = seccion === 'planes' ? 2 : 0;
+                this.tabSeleccionada = 0;
+                if (seccion === 'planes') this.notifyFx('Los planes ahora se administran en Opciones Generales → Planes académicos.', NotifyType.Warning);
             }
         } });
     }
@@ -297,4 +298,3 @@ export class AcaCarrerasComponent extends CBaseComponent implements OnInit {
     }
     //#endregion
 }
-

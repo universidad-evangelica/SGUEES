@@ -1,21 +1,22 @@
-<p *ngIf="!carreraId">Guarde primero la carrera para registrar sus planes académicos.</p>
-<ng-container *ngIf="carreraId">
-    <p>Los planes se guardan de inmediato. Los nuevos se crean sin marcar como vigentes; habilítelos con la acción Marcar vigente.</p>
-    <p *ngIf="bloqueado">Guarde los cambios en Datos generales antes de modificar los planes.</p>
+<p *ngIf="!carreraId && !soloEditor">Seleccione una carrera para consultar sus planes académicos.</p>
+<ng-container *ngIf="carreraId && !soloEditor">
+    <p>Seleccione un plan y pulse Abrir plan, o haga doble clic en su fila.</p>
+    <p *ngIf="bloqueado">Finalice o cancele la edición de la estructura antes de cambiar de plan.</p>
     <p *ngIf="cargando">Cargando o guardando planes…</p>
     <p *ngIf="!cargando && !cargado">No se pudieron cargar los planes. Utilice Actualizar planes.</p>
     <dx-data-grid id="carreras-planes-grid" [dataSource]="planes" keyExpr="CORR_PLAN_ACADEMICO" [columns]="columns"
-        [selectedRowKeys]="seleccion" [showBorders]="true" [showRowLines]="true" [rowAlternationEnabled]="true"
-        [allowColumnResizing]="true" [width]="'100%'" (onSelectionChanged)="seleccionar($event)">
+        [disabled]="bloqueado" [selectedRowKeys]="seleccion" [showBorders]="true" [showRowLines]="true" [rowAlternationEnabled]="true"
+        [allowColumnResizing]="true" [width]="'100%'" (onSelectionChanged)="seleccionar($event)" (onRowDblClick)="abrirPlan($event.data)">
         <dxo-selection mode="single"></dxo-selection>
         <dxo-paging [pageSize]="10"></dxo-paging>
         <dxo-filter-row [visible]="true"></dxo-filter-row>
         <dxo-toolbar>
+            <dxi-item location="before"><dx-button text="Abrir plan" icon="folder" type="default" [disabled]="!puedeOperar || !seleccionado" (onClick)="abrirPlan()"></dx-button></dxi-item>
             <dxi-item location="before"><dx-button text="Nuevo plan" icon="add" [visible]="permiteCrear" [disabled]="!puedeOperar" (onClick)="nuevo()"></dx-button></dxi-item>
             <dxi-item location="before"><dx-button text="Editar plan" icon="edit" [visible]="permiteEditar" [disabled]="!puedeOperar || !seleccionado" (onClick)="editar()"></dx-button></dxi-item>
             <dxi-item location="before"><dx-button [text]="seleccionado?.PLAN_VIGENTE ? 'Quitar vigencia' : 'Marcar vigente'"
                 [visible]="permiteEditar" [disabled]="!puedeOperar || !seleccionado" (onClick)="cambiarVigencia()"></dx-button></dxi-item>
-            <dxi-item location="after"><dx-button text="Actualizar planes" icon="refresh" [disabled]="cargando" (onClick)="cargar()"></dx-button></dxi-item>
+            <dxi-item location="after"><dx-button text="Actualizar planes" icon="refresh" [disabled]="cargando || bloqueado" (onClick)="cargar()"></dx-button></dxi-item>
         </dxo-toolbar>
     </dx-data-grid>
 </ng-container>

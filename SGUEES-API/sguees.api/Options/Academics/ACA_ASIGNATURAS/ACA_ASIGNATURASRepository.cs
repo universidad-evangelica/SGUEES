@@ -53,6 +53,7 @@ namespace sguees.Repositories
                     P("@FECHA_APERTURA", DbType.Date, data.FECHA_APERTURA),
                     P("@CORR_PERIODO_CURSO", DbType.Int32, data.CORR_PERIODO_CURSO),
                     P("@CORR_TIPO_PRACTICA", DbType.Int32, data.CORR_TIPO_PRACTICA),
+                    P("@ES_GENERAL", DbType.Boolean, data.ES_GENERAL),
                     P("@ACTIVO", DbType.Boolean, data.ACTIVO),
                     P("@VERSION", DbType.Binary, data.VERSION),
                     P("@USUARIO", DbType.AnsiString, user),
