@@ -80,7 +80,7 @@
 				[model]="mCORR_TIPO_CHEQUE"
 				[(value)]="model.CORR_TIPO_CHEQUE"
 				[valueExpr]="'CORR_TIPO_CHEQUE'"
-				[displayExpr]="'NOMBRE_TIPO_CHEQUE'"
+				[displayExpr]="'TIPO_CHEQUE_TEXTO'"
 				[lookupColumns]="tipoChequeLookupColumns"
 				[selectedRowKeys]="selectedLookUpCORR_TIPO_CHEQUE"
 				[readOnly]="readOnly"
@@ -148,16 +148,16 @@
 											stylingMode="contained"
 											(onClick)="MostrarPendientes()"
 											[visible]="puedeEditarDetalle()"
-											width="140"
+											width="180"
 										></dx-button>
 										<dx-button
 											icon="trash"
-											text="Borrar Detalle"
+											text="Borrar todos"
 											type="danger"
 											stylingMode="contained"
 											(onClick)="BorrarTodoDetalle()"
 											[visible]="puedeEditarDetalle()"
-											width="145"
+											width="200"
 											style="margin-left: 8px"
 										></dx-button>
 									</div>
@@ -278,13 +278,14 @@
 </dx-load-panel>
 
 <dx-popup
-	[width]="'65%'"
+	[width]="'75%'"
 	[height]="'85%'"
 	[showTitle]="true"
 	title="Documentos pendientes de pago"
 	[dragEnabled]="false"
 	[closeOnOutsideClick]="false"
 	[showCloseButton]="false"
+	[wrapperAttr]="{ class: 'pago-pendientes-popup' }"
 	[(visible)]="popupVisiblePendientes"
 >
 	<dxi-popup-toolbar-item
@@ -337,8 +338,24 @@
 			<dxi-column dataField="NUMERO_DOCUMENTO" caption="No. Documento" [width]="140" [allowEditing]="false"></dxi-column>
 			<dxi-column dataField="NOMBRE_TIPO_DOC" caption="Tipo Documento" [width]="180" [allowEditing]="false"></dxi-column>
 			<dxi-column dataField="FECHA_DOCUMENTO" caption="Fecha" dataType="date" [width]="110" [allowEditing]="false"></dxi-column>
-			<dxi-column dataField="TOTAL_DOCUMENTO" caption="Total" dataType="number" [width]="120" format="#,##0.00" [allowEditing]="false"></dxi-column>
-			<dxi-column dataField="SALDO_DOCUMENTO" caption="Saldo Pendiente" dataType="number" [width]="120" format="#,##0.00" [allowEditing]="false"></dxi-column>
+			<dxi-column dataField="TOTAL_DOCUMENTO" caption="Total" dataType="number" [width]="140" format="#,##0.00" [allowEditing]="false"></dxi-column>
+			<dxi-column dataField="SALDO_DOCUMENTO" caption="Saldo" dataType="number" [width]="140" format="#,##0.00" [allowEditing]="false"></dxi-column>
+			<dxi-column
+				dataField="ABONO"
+				caption="Pago"
+				cssClass="pago-abono-celda"
+				dataType="number"
+				[width]="140"
+				format="#,##0.00"
+				[allowEditing]="true"
+				[editorOptions]="{ format: '#,##0.00', min: 0 }"
+				[setCellValue]="setAbonoPendiente"
+				cellTemplate="abonoCelda"
+			></dxi-column>
+			<dxi-column dataField="SALDO_TOTAL" caption="Saldo Final" dataType="number" [width]="120" format="#,##0.00" [allowEditing]="false"></dxi-column>
+			<div *dxTemplate="let cell of 'abonoCelda'">
+				<span class="pago-abono-valor">{{ cell.text }}</span>
+			</div>
 		</dx-data-grid>
 	</div>
 </dx-popup>
