@@ -9,8 +9,6 @@ import { NotifyType } from 'src/app/shared/models/NotifyType';
 import { AppInfoService } from 'src/app/shared/services/app-info.service';
 import { AcaPeriodosCursoService } from '../aca-periodos-curso/aca-periodos-curso.service';
 import { PeriodoCurso } from '../aca-periodos-curso/models/periodo-curso';
-import { AcaTiposPracticaService } from '../aca-tipos-practica/aca-tipos-practica.service';
-import { TipoPractica } from '../aca-tipos-practica/models/tipo-practica';
 import { AcaAsignaturasComunesService } from './aca-asignaturas-comunes.service';
 import { AsociacionAsignaturaComunInput, AsignaturaComun, AsignaturaComunMateria } from './models/asignatura-comun';
 
@@ -23,10 +21,26 @@ import { AsociacionAsignaturaComunInput, AsignaturaComun, AsignaturaComunMateria
 export class AcaAsignaturasComunesComponent extends CBaseComponent implements OnInit, OnDestroy {
   @ViewChild('formulario') formulario?: DxFormComponent;
 
+  protected override mttoCampoEstado = 'ACTIVO';
+  protected override mttoEstadoDescribeField = 'NOMBRE_ASIGNATURA_COMUN';
+
+  readonly columns: any[] = [
+    {
+      dataField: 'CORR_ASIGNATURA_COMUN',
+      sortOrder: 'desc',
+      sortIndex: 0,
+      visible: false,
+      showInColumnChooser: false
+    },
+    { dataField: 'CODIGO_ASIGNATURA_COMUN', caption: 'Código', minWidth: 110, allowHiding: false },
+    { dataField: 'NOMBRE_ASIGNATURA_COMUN', caption: 'Asignatura', minWidth: 200, allowHiding: false },
+    { dataField: 'NOMBRE_PERIODO', caption: 'Período', minWidth: 120 },
+    { dataField: 'ACTIVO', caption: 'Estado', dataType: 'boolean', minWidth: 90 }
+  ];
+
   rows: AsignaturaComun[] = [];
   draft: AsignaturaComun | null = null;
   periodosDisponibles: PeriodoCurso[] = [];
-  tiposDisponibles: TipoPractica[] = [];
   materias: AsignaturaComunMateria[] = [];
   materiasAsociadas: AsignaturaComunMateria[] = [];
   facultadesMateria: { id: number; nombre: string }[] = [];
@@ -40,17 +54,16 @@ export class AcaAsignaturasComunesComponent extends CBaseComponent implements On
   catalogosListos = false;
   materiasCargadas = false;
   datosPendientes = false;
+  selectedRow: AsignaturaComun | null = null;
 
   private readonly destroy$ = new Subject<void>();
   private periodos: PeriodoCurso[] = [];
-  private tiposPractica: TipoPractica[] = [];
 
   constructor(
     public override appInfoService: AppInfoService,
     public override router: ActivatedRoute,
     private service: AcaAsignaturasComunesService,
-    private periodosService: AcaPeriodosCursoService,
-    private tiposPracticaService: AcaTiposPracticaService
+    private periodosService: AcaPeriodosCursoService
   ) {
     super(appInfoService, router);
   }
@@ -68,19 +81,17 @@ export class AcaAsignaturasComunesComponent extends CBaseComponent implements On
     this.busy = true;
     forkJoin([
       this.service.getAll(),
-      this.periodosService.getAll(),
-      this.tiposPracticaService.getAll()
+      this.periodosService.getAll()
     ]).pipe(takeUntil(this.destroy$), finalize(() => this.busy = false))
       .subscribe({
-        next: ([asignaturas, periodos, practicas]) => {
-          const error = [asignaturas, periodos, practicas].find(result => !result.Result);
+        next: ([asignaturas, periodos]) => {
+          const error = [asignaturas, periodos].find(result => !result.Result);
           if (error) {
             this.error(error);
             return;
           }
-          this.rows = asignaturas.Data ?? [];
+          this.rows = this.ordenarPorUltimoRegistro(asignaturas.Data ?? []);
           this.periodos = periodos.Data ?? [];
-          this.tiposPractica = practicas.Data ?? [];
           this.catalogosListos = true;
         },
         error: e => this.error(e)
@@ -89,6 +100,7 @@ export class AcaAsignaturasComunesComponent extends CBaseComponent implements On
 
   nuevo(): void {
     if (!this.permiteAdd || this.busy || !this.catalogosListos || this.draft) return;
+    this.selectedRow = null;
     const hoy = new Date();
     const fecha = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
     this.draft = {
@@ -97,10 +109,8 @@ export class AcaAsignaturasComunesComponent extends CBaseComponent implements On
       CODIGO_ASIGNATURA_COMUN: '',
       ALIAS: null,
       NOMBRE_ASIGNATURA_COMUN: '',
-      UNIDADES_VALORATIVAS: null,
       FECHA_APERTURA: fecha,
       CORR_PERIODO_CURSO: null,
-      CORR_TIPO_PRACTICA: null,
       ACTIVO: true
     };
     this.limpiarMaterias();
@@ -111,6 +121,7 @@ export class AcaAsignaturasComunesComponent extends CBaseComponent implements On
 
   editar(row: AsignaturaComun): void {
     if (!this.permiteEdit || this.busy || this.draft) return;
+    this.selectedRow = null;
     this.draft = { ...row };
     this.limpiarMaterias();
     this.datosPendientes = false;
@@ -140,13 +151,13 @@ export class AcaAsignaturasComunesComponent extends CBaseComponent implements On
             return;
           }
           const saved = r.Data as AsignaturaComun;
-          if (data.NOMBRE_ASIGNATURA_COMUN !== saved.NOMBRE_ASIGNATURA_COMUN) {
-            this.materiasCargadas = false;
-          }
+          this.materiasCargadas = false;
           this.draft = { ...saved };
           this.datosPendientes = false;
-          this.rows = [...this.rows.filter(row => row.CORR_ASIGNATURA_COMUN !== saved.CORR_ASIGNATURA_COMUN), saved]
-            .sort((a, b) => a.CODIGO_ASIGNATURA_COMUN.localeCompare(b.CODIGO_ASIGNATURA_COMUN));
+          this.rows = this.ordenarPorUltimoRegistro([
+            ...this.rows.filter(row => row.CORR_ASIGNATURA_COMUN !== saved.CORR_ASIGNATURA_COMUN),
+            saved
+          ]);
           this.paso = 0;
           this.prepararEditor();
           this.notifyFx('Asignatura común guardada.', NotifyType.Success);
@@ -158,9 +169,58 @@ export class AcaAsignaturasComunesComponent extends CBaseComponent implements On
   cancelar(): void {
     if (this.busy) return;
     this.draft = null;
+    this.selectedRow = null;
     this.datosPendientes = false;
     this.limpiarMaterias();
     this.permiteSalir = true;
+  }
+
+  seleccionarFila(e: any): void {
+    this.selectedRow =
+      e?.row?.data ??
+      e?.selectedRowsData?.[0] ??
+      e?.row ??
+      null;
+  }
+
+  async desactivarSeleccionada(): Promise<void> {
+    if (!this.selectedRow || !this.permiteEdit || this.busy) return;
+    const activar = !this.selectedRow.ACTIVO;
+    const aceptar = await confirm(
+      activar
+        ? `¿Desea activar la asignatura común "${this.selectedRow.NOMBRE_ASIGNATURA_COMUN}"?`
+        : `¿Desea desactivar la asignatura común "${this.selectedRow.NOMBRE_ASIGNATURA_COMUN}"?`,
+      activar ? 'Activar asignatura común' : 'Desactivar asignatura común'
+    );
+    if (!aceptar) return;
+
+    const data = this.service.normalizar({ ...this.selectedRow, ACTIVO: activar });
+    const validationError = this.service.validar(data);
+    if (validationError) {
+      this.notifyFx(validationError, NotifyType.Warning);
+      return;
+    }
+
+    this.busy = true;
+    this.service.guardar(data).pipe(takeUntil(this.destroy$), finalize(() => this.busy = false))
+      .subscribe({
+        next: r => {
+          if (!r.Result) {
+            this.error(r);
+            return;
+          }
+          const updated = r.Data as AsignaturaComun;
+          this.rows = this.rows.map(row =>
+            row.CORR_ASIGNATURA_COMUN === updated.CORR_ASIGNATURA_COMUN ? updated : row
+          );
+          this.selectedRow = updated;
+          this.notifyFx(
+            activar ? 'Asignatura común activada.' : 'Asignatura común desactivada.',
+            NotifyType.Success
+          );
+        },
+        error: e => this.error(e)
+      });
   }
 
   marcarDatosPendientes(): void { this.datosPendientes = true; }
@@ -257,18 +317,9 @@ export class AcaAsignaturasComunesComponent extends CBaseComponent implements On
       }));
   }
 
-  get cobroPractica(): string {
-    return this.tiposPractica.find(t => t.CORR_TIPO_PRACTICA === this.draft?.CORR_TIPO_PRACTICA)
-      ?.HABILITA_COBROS_ADICIONALES
-      ? 'Esta clasificación habilita cobros adicionales. Los importes se configuran por separado.'
-      : 'Sin cobros adicionales por clasificación de práctica.';
-  }
-
   private prepararEditor(): void {
     if (!this.draft) return;
     this.periodosDisponibles = this.periodos.filter(p => p.ACTIVO || p.CORR_PERIODO_CURSO === this.draft?.CORR_PERIODO_CURSO);
-    this.tiposDisponibles = this.tiposPractica.filter(t =>
-      t.ACTIVO || t.CORR_TIPO_PRACTICA === this.draft?.CORR_TIPO_PRACTICA);
   }
 
   // Qué hace: asocia o retira una variante curricular y actualiza las opciones disponibles.
@@ -341,6 +392,12 @@ export class AcaAsignaturasComunesComponent extends CBaseComponent implements On
     this.filtroCarreraMateria = null;
     this.materiaParaAsociar = null;
     this.actualizarOpcionesMateria();
+  }
+
+  private ordenarPorUltimoRegistro(rows: AsignaturaComun[]): AsignaturaComun[] {
+    return [...rows].sort((a, b) =>
+      b.CORR_ASIGNATURA_COMUN - a.CORR_ASIGNATURA_COMUN
+    );
   }
 
   private error(e: unknown): void {

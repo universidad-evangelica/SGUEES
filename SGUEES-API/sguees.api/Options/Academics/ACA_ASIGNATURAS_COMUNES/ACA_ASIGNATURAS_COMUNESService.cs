@@ -31,12 +31,8 @@ namespace sguees.Services
                 || data.ALIAS?.Length > 60)
                 return Task.FromResult(Error("El nombre de la asignatura es obligatorio (máximo 250 caracteres) y el alias no debe superar 60."));
             if (data.CORR_PERIODO_CURSO <= 0 || data.FECHA_APERTURA == null
-                || data.FECHA_APERTURA.Value == DateTime.MinValue || !data.UNIDADES_VALORATIVAS.HasValue
-                || data.UNIDADES_VALORATIVAS < 0 || data.UNIDADES_VALORATIVAS > 9999.99m
-                || decimal.Round(data.UNIDADES_VALORATIVAS.Value, 2) != data.UNIDADES_VALORATIVAS.Value)
-                return Task.FromResult(Error("Seleccione período y fecha; ingrese UV entre 0 y 9999.99 con máximo dos decimales."));
-            if (data.CORR_TIPO_PRACTICA.HasValue && data.CORR_TIPO_PRACTICA <= 0)
-                return Task.FromResult(Error("Seleccione un tipo de práctica válido o deje No aplica."));
+                || data.FECHA_APERTURA.Value == DateTime.MinValue)
+                return Task.FromResult(Error("Seleccione período y fecha de apertura."));
             return repository.GuardarAsync(data, user, station);
         }
 

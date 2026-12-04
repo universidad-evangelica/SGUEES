@@ -49,10 +49,8 @@ namespace sguees.Repositories
                     P("@CODIGO_ASIGNATURA_COMUN", DbType.AnsiString, data.CODIGO_ASIGNATURA_COMUN),
                     P("@ALIAS", DbType.String, data.ALIAS),
                     P("@NOMBRE_ASIGNATURA_COMUN", DbType.String, data.NOMBRE_ASIGNATURA_COMUN),
-                    P("@UNIDADES_VALORATIVAS", DbType.Decimal, data.UNIDADES_VALORATIVAS),
                     P("@FECHA_APERTURA", DbType.Date, data.FECHA_APERTURA),
                     P("@CORR_PERIODO_CURSO", DbType.Int32, data.CORR_PERIODO_CURSO),
-                    P("@CORR_TIPO_PRACTICA", DbType.Int32, data.CORR_TIPO_PRACTICA),
                     P("@ACTIVO", DbType.Boolean, data.ACTIVO),
                     P("@USUARIO", DbType.AnsiString, user),
                     P("@ESTACION", DbType.AnsiString, station)

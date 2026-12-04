@@ -9,6 +9,8 @@ import {
   DxSelectBoxModule
 } from 'devextreme-angular';
 import { AcaAsignaturasComunesComponent } from './aca-asignaturas-comunes.component';
+import { BarraDataMttoModule } from 'src/app/layouts/barra-data-mtto/barra-data-mtto.component';
+import { DataGridMttoModule } from 'src/app/layouts/data-grid-mtto/data-grid-mtto.component';
 
 @NgModule({
   imports: [
@@ -18,6 +20,8 @@ import { AcaAsignaturasComunesComponent } from './aca-asignaturas-comunes.compon
     DxFormModule,
     DxLoadPanelModule,
     DxSelectBoxModule,
+    BarraDataMttoModule,
+    DataGridMttoModule,
     RouterModule.forChild([{ path: '', component: AcaAsignaturasComunesComponent }])
   ],
   declarations: [AcaAsignaturasComunesComponent],

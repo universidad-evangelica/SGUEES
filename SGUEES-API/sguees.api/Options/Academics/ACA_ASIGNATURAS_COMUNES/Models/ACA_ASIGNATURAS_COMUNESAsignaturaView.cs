@@ -12,7 +12,8 @@ namespace sguees.Models
         public string NOMBRE_CARRERA { get; set; }
         public string CODIGO_ASIGNATURA { get; set; }
         public string NOMBRE_ASIGNATURA { get; set; }
-        public decimal UNIDADES_VALORATIVAS { get; set; }
+        public int CORR_PERIODO_CURSO { get; set; }
+        public string NOMBRE_PERIODO { get; set; }
         public bool ACTIVO { get; set; }
         public bool ASOCIADO { get; set; }
         public bool ASIGNADA_A_OTRA_COMUN { get; set; }

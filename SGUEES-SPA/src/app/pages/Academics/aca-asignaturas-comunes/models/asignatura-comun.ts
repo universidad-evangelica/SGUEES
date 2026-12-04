@@ -4,14 +4,11 @@ export interface AsignaturaComun {
   CODIGO_ASIGNATURA_COMUN: string;
   ALIAS: string | null;
   NOMBRE_ASIGNATURA_COMUN: string;
-  UNIDADES_VALORATIVAS: number | null;
   FECHA_APERTURA: string | null;
   CORR_PERIODO_CURSO: number | null;
-  CORR_TIPO_PRACTICA?: number | null;
   ACTIVO: boolean;
   NOMBRE_PERIODO?: string;
-  NOMBRE_TIPO_PRACTICA?: string;
-  HABILITA_COBROS_ADICIONALES?: boolean;
+  FECHA_CREA?: string;
 }
 
 export interface AsignaturaComunMateria {
@@ -23,7 +20,8 @@ export interface AsignaturaComunMateria {
   NOMBRE_CARRERA: string;
   CODIGO_ASIGNATURA: string;
   NOMBRE_ASIGNATURA: string;
-  UNIDADES_VALORATIVAS: number;
+  CORR_PERIODO_CURSO: number;
+  NOMBRE_PERIODO: string;
   ACTIVO: boolean;
   ASOCIADO: boolean;
   ASIGNADA_A_OTRA_COMUN: boolean;

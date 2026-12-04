@@ -33,10 +33,6 @@ export class AcaAsignaturasComunesService {
       return 'El alias no puede superar 60 caracteres.';
     if (!model.CORR_PERIODO_CURSO || !model.FECHA_APERTURA)
       return 'Seleccione período de curso y fecha de apertura.';
-    const uv = model.UNIDADES_VALORATIVAS;
-    if (uv == null || !Number.isFinite(uv) || uv < 0 || uv > 9999.99
-      || Math.abs(uv * 100 - Math.round(uv * 100)) > 0.000001)
-      return 'Ingrese UV entre 0 y 9999.99 con máximo dos decimales. El cero es válido; el campo vacío no.';
     return null;
   }
 }

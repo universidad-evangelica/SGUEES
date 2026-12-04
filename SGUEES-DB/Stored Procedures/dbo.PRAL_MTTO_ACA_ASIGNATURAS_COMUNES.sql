@@ -4,10 +4,8 @@ CREATE OR ALTER PROCEDURE dbo.PRAL_MTTO_ACA_ASIGNATURAS_COMUNES
     @CODIGO_ASIGNATURA_COMUN varchar(200),
     @ALIAS nvarchar(500) = NULL,
     @NOMBRE_ASIGNATURA_COMUN nvarchar(1000),
-    @UNIDADES_VALORATIVAS decimal(10,4),
     @FECHA_APERTURA date,
     @CORR_PERIODO_CURSO int,
-    @CORR_TIPO_PRACTICA int = NULL,
     @ACTIVO bit,
     @USUARIO varchar(50),
     @ESTACION varchar(100)
@@ -34,14 +32,10 @@ BEGIN
             OR LEN(@ALIAS) > 60
             OR NULLIF(@NOMBRE_ASIGNATURA_COMUN, '') IS NULL
             OR LEN(@NOMBRE_ASIGNATURA_COMUN) > 250
-            OR @UNIDADES_VALORATIVAS IS NULL
-            OR @UNIDADES_VALORATIVAS < 0
-            OR @UNIDADES_VALORATIVAS > 9999.99
-            OR @UNIDADES_VALORATIVAS <> ROUND(@UNIDADES_VALORATIVAS, 2)
             OR @FECHA_APERTURA IS NULL
             OR @CORR_PERIODO_CURSO <= 0
             OR @ACTIVO IS NULL
-            THROW 51000, N'Revise código, nombre, fecha y UV (de 0 a 9999.99, máximo dos decimales).', 1;
+            THROW 51000, N'Revise código, nombre, período y fecha de apertura.', 1;
 
         DECLARE @ANTES nvarchar(max) = NULL, @DESPUES nvarchar(max);
 
@@ -79,14 +73,23 @@ BEGIN
         )
             THROW 51000, N'Seleccione un período de curso válido de la empresa.', 1;
 
-        IF @CORR_TIPO_PRACTICA IS NOT NULL AND NOT EXISTS
-        (
-            SELECT 1 FROM dbo.ACA_TIPOS_PRACTICA WITH (HOLDLOCK)
-            WHERE CORR_TIPO_PRACTICA = @CORR_TIPO_PRACTICA
-              AND CORR_EMPRESA = @CORR_EMPRESA
-              AND (ACTIVO = 1 OR @ACTIVO = 0)
-        )
-            THROW 51000, N'Seleccione un tipo de práctica válido de la empresa o deje No aplica.', 1;
+        IF @ID > 0
+           AND EXISTS
+           (
+               SELECT 1
+               FROM dbo.ACA_ASIGNATURAS_COMUNES AC
+               INNER JOIN dbo.ACA_ASIGNATURAS_COMUNES_DETALLES D
+                   ON D.CORR_EMPRESA = AC.CORR_EMPRESA
+                  AND D.CORR_ASIGNATURA_COMUN = AC.CORR_ASIGNATURA_COMUN
+               INNER JOIN dbo.ACA_ASIGNATURAS A
+                   ON A.CORR_EMPRESA = D.CORR_EMPRESA
+                  AND A.CORR_ASIGNATURA = D.CORR_ASIGNATURA
+               WHERE AC.CORR_EMPRESA = @CORR_EMPRESA
+                 AND AC.CORR_ASIGNATURA_COMUN = @ID
+                 AND AC.CORR_PERIODO_CURSO <> @CORR_PERIODO_CURSO
+                 AND A.CORR_PERIODO_CURSO <> @CORR_PERIODO_CURSO
+           )
+            THROW 51000, N'No se puede cambiar el período mientras haya asignaturas asociadas de otro período. Retire primero las incompatibles.', 1;
 
         IF @ID = 0
         BEGIN
@@ -96,11 +99,11 @@ BEGIN
 
             INSERT dbo.ACA_ASIGNATURAS_COMUNES
                 (CORR_EMPRESA, CORR_ASIGNATURA_COMUN, CODIGO_ASIGNATURA_COMUN, ALIAS, NOMBRE_ASIGNATURA_COMUN,
-                 UNIDADES_VALORATIVAS, FECHA_APERTURA, CORR_PERIODO_CURSO, CORR_TIPO_PRACTICA,
+                 FECHA_APERTURA, CORR_PERIODO_CURSO,
                  ACTIVO, USUARIO_CREA, ESTACION_CREA)
             VALUES
                 (@CORR_EMPRESA, @ID, @CODIGO_ASIGNATURA_COMUN, @ALIAS, @NOMBRE_ASIGNATURA_COMUN,
-                 @UNIDADES_VALORATIVAS, @FECHA_APERTURA, @CORR_PERIODO_CURSO, @CORR_TIPO_PRACTICA,
+                 @FECHA_APERTURA, @CORR_PERIODO_CURSO,
                  @ACTIVO, @USUARIO, @ESTACION);
         END
         ELSE
@@ -108,10 +111,8 @@ BEGIN
             UPDATE dbo.ACA_ASIGNATURAS_COMUNES
             SET ALIAS = @ALIAS,
                 NOMBRE_ASIGNATURA_COMUN = @NOMBRE_ASIGNATURA_COMUN,
-                UNIDADES_VALORATIVAS = @UNIDADES_VALORATIVAS,
                 FECHA_APERTURA = @FECHA_APERTURA,
                 CORR_PERIODO_CURSO = @CORR_PERIODO_CURSO,
-                CORR_TIPO_PRACTICA = @CORR_TIPO_PRACTICA,
                 ACTIVO = @ACTIVO,
                 USUARIO_ACTU = @USUARIO,
                 ESTACION_ACTU = @ESTACION,

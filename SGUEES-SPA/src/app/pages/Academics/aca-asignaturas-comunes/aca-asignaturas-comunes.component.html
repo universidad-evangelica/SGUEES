@@ -1,57 +1,52 @@
-<div class="common-subjects-workspace">
-  <header class="workspace-header">
-    <div>
-      <div class="eyebrow">Académico <span>/</span> Tablas generales</div>
-      <h1>Asignaturas comunes</h1>
-      <p>Administra las materias generales del catálogo académico.</p>
-    </div>
-    <dx-button *ngIf="!draft" text="Nueva asignatura común" icon="add" type="default" [visible]="permiteAdd"
-      [disabled]="busy || !catalogosListos" (onClick)="nuevo()"></dx-button>
-  </header>
+<div class="common-subjects-workspace sguees-mtto-view">
+  <app-barra-data-mtto
+    [tituloVentana]="tituloVentana"
+    [showRibbon]="true"
+    [showExport]="permitePrint"
+    [isBrowse]="!draft"
+    [isForm]="!!draft"
+    [permiteAdd]="permiteAdd"
+    [showRefresh]="true"
+    [showEstadoToolbar]="false"
+    [campoEstado]="mttoCampoEstado"
+    [puedeCambiarEstado]="permiteEdit"
+    [focusedRow]="draft ? null : $any(selectedRow)"
+    (consultar)="cargar()"
+    (nuevo)="nuevo()"
+    (guardar)="guardar()"
+    (cancelar)="cancelar()"
+  >
+  </app-barra-data-mtto>
 
-  <section class="panel" *ngIf="!draft">
-    <div class="list-heading">
-      <div>
-        <h2>Asignaturas comunes</h2>
-        <p>Consulta y mantiene las asignaturas comunes del catálogo.</p>
-      </div>
-      <div class="list-summary">
-        <strong>{{ rows.length }}</strong> asignaturas registradas
-      </div>
-    </div>
-    <dx-data-grid class="common-grid" [dataSource]="rows" keyExpr="CORR_ASIGNATURA_COMUN" [showBorders]="false"
-      [showRowLines]="true" [columnAutoWidth]="true" [height]="'min(590px, 65vh)'"
-      noDataText="No hay asignaturas comunes registradas.">
-      <dxo-paging [pageSize]="10"></dxo-paging>
-      <dxo-pager [visible]="true" [showInfo]="true" [showPageSizeSelector]="true"
-        [allowedPageSizes]="[10, 25, 50]"></dxo-pager>
-      <dxo-search-panel [visible]="true" [width]="280" placeholder="Buscar código o asignatura…"></dxo-search-panel>
-      <dxo-toolbar>
-        <dxi-item location="before"><span class="results-count">{{ rows.length }} asignaturas
-            <span *ngIf="busy" role="status">· Actualizando…</span></span></dxi-item>
-        <dxi-item name="searchPanel" location="after"></dxi-item>
-      </dxo-toolbar>
-      <dxi-column caption="Acciones" cellTemplate="acciones" [width]="100" [allowHiding]="false"></dxi-column>
-      <dxi-column dataField="CODIGO_ASIGNATURA_COMUN" caption="Código" [width]="130" [allowHiding]="false"></dxi-column>
-      <dxi-column dataField="NOMBRE_ASIGNATURA_COMUN" caption="Asignatura" [minWidth]="240"
-        [allowHiding]="false"></dxi-column>
-      <dxi-column dataField="UNIDADES_VALORATIVAS" caption="UV" dataType="number" [width]="70"
-        alignment="center"></dxi-column>
-      <dxi-column dataField="NOMBRE_PERIODO" caption="Período" [width]="140"></dxi-column>
-      <dxi-column dataField="ACTIVO" caption="Estado" dataType="boolean" [width]="100"
-        cellTemplate="estado"></dxi-column>
-      <div *dxTemplate="let cell of 'acciones'" class="row-actions">
-        <dx-button icon="edit" hint="Editar asignatura común"
-          [elementAttr]="{ 'aria-label': 'Editar asignatura común' }" stylingMode="text" [visible]="permiteEdit"
-          [disabled]="busy" (onClick)="editar(cell.data)"></dx-button>
-      </div>
-      <div *dxTemplate="let cell of 'estado'">
-        <span class="badge" [class.badge-active]="cell.value" [class.badge-muted]="!cell.value">
-          {{ cell.value ? "Activa" : "Inactiva" }}
-        </span>
-      </div>
-    </dx-data-grid>
-  </section>
+  <app-data-grid-mtto
+    *ngIf="!draft"
+    [isBrowse]="true"
+    [models]="rows"
+    [columns]="columns"
+    [columnAutoWidth]="true"
+    [wordWrapEnabled]="true"
+    [keyExpr]="'CORR_ASIGNATURA_COMUN'"
+    [gridHeight]="'min(590px, 65vh)'"
+    [nativeToolbar]="true"
+    [unifiedToolbar]="false"
+    [showSearch]="false"
+    [showAdd]="false"
+    [showRefresh]="false"
+    [showExport]="false"
+    [showFilterPanel]="true"
+    [columnHidingEnabled]="false"
+    [responsiveColumnHiding]="false"
+    [permiteEditar]="permiteEdit"
+    [permiteDele]="false"
+    [loading]="busy"
+    [pageSize]="10"
+    [allowedPageSizes]="[10, 25, 50]"
+    [exportFileName]="'AsignaturasComunes'"
+    (editClick)="editar($event.row.data)"
+    (rowDblClick)="editar($event.row.data)"
+    (focusedRowChanged)="seleccionarFila($event)"
+  >
+  </app-data-grid-mtto>
 
   <section class="panel editor" *ngIf="draft">
     <div class="editor-heading">
@@ -130,10 +125,6 @@
           [editorOptions]="{ maxLength: 250 }">
           <dxi-validation-rule type="required"></dxi-validation-rule>
         </dxi-item>
-        <dxi-item dataField="UNIDADES_VALORATIVAS" editorType="dxNumberBox" [label]="{ text: 'Unidades valorativas' }"
-          [editorOptions]="{ min: 0, max: 9999.99, format: '#0.##' }">
-          <dxi-validation-rule type="required" message="Ingrese las UV; puede indicar 0."></dxi-validation-rule>
-        </dxi-item>
         <dxi-item dataField="CORR_PERIODO_CURSO" editorType="dxSelectBox"
           [label]="{ text: 'Período de curso habitual' }" [editorOptions]="{
             dataSource: periodosDisponibles,
@@ -143,23 +134,7 @@
           }">
           <dxi-validation-rule type="required"></dxi-validation-rule>
         </dxi-item>
-        <dxi-item dataField="CORR_TIPO_PRACTICA" editorType="dxSelectBox" [colSpan]="2"
-          [label]="{ text: 'Práctica o taller (opcional)' }" [editorOptions]="{
-            dataSource: tiposDisponibles,
-            valueExpr: 'CORR_TIPO_PRACTICA',
-            displayExpr: 'NOMBRE_TIPO',
-            searchEnabled: true,
-            showClearButton: true,
-            placeholder: 'No aplica',
-          }"></dxi-item>
       </dx-form>
-      <p class="ayuda">{{ cobroPractica }}</p>
-      <div class="actions">
-        <dx-button text="Guardar asignatura" icon="save" type="default"
-          [visible]="draft.CORR_ASIGNATURA_COMUN ? permiteEdit : permiteAdd" [disabled]="busy"
-          (onClick)="guardar()"></dx-button>
-        <dx-button text="Cancelar" [disabled]="busy" (onClick)="cancelar()"></dx-button>
-      </div>
     </section>
 
     <!-- motivo: vincula cada código de carrera al mismo concepto y muestra los planes del registro concreto. -->
@@ -250,8 +225,7 @@
           [allowHiding]="false"></dxi-column>
         <dxi-column dataField="NOMBRE_CARRERA" caption="Carrera" [minWidth]="180"></dxi-column>
         <dxi-column dataField="NOMBRE_FACULTAD" caption="Facultad" [minWidth]="180"></dxi-column>
-        <dxi-column dataField="UNIDADES_VALORATIVAS" caption="UV" dataType="number" [width]="75"
-          alignment="center"></dxi-column>
+        <dxi-column dataField="NOMBRE_PERIODO" caption="Período" [width]="140"></dxi-column>
         <dxi-column dataField="PLANES" caption="Planes académicos" [minWidth]="220"
           cellTemplate="planesMateria"></dxi-column>
         <dxi-column dataField="ACTIVO" caption="Estado" [width]="100" cellTemplate="estadoMateria"></dxi-column>

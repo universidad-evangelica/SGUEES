@@ -1,5 +1,5 @@
 -- Qué hace: lista las asignaturas vinculadas o disponibles para una asignatura común.
--- Cómo lo hace: permite cualquier materia al inicio y luego filtra por el nombre de la primera vinculada.
+-- Cómo lo hace: devuelve todas las asignaturas activas válidas del período común, sin filtrar por nombre.
 CREATE OR ALTER PROCEDURE dbo.PRAL_DATA_ACA_ASIGNATURAS_COMUNES_ASIGNATURAS
     @CORR_EMPRESA int,
     @CORR_ASIGNATURA_COMUN int
@@ -16,17 +16,6 @@ BEGIN
     )
         THROW 51000, N'La asignatura común no pertenece a la empresa de la sesión.', 1;
 
-    DECLARE @NOMBRE_ASIGNATURA_BASE nvarchar(250);
-
-    SELECT TOP (1)
-        @NOMBRE_ASIGNATURA_BASE = LTRIM(RTRIM(A0.NOMBRE_ASIGNATURA))
-    FROM dbo.ACA_ASIGNATURAS_COMUNES_DETALLES D0
-    INNER JOIN dbo.ACA_ASIGNATURAS A0
-        ON A0.CORR_ASIGNATURA = D0.CORR_ASIGNATURA
-    WHERE D0.CORR_EMPRESA = @CORR_EMPRESA
-      AND D0.CORR_ASIGNATURA_COMUN = @CORR_ASIGNATURA_COMUN
-    ORDER BY D0.CORR_ASIGNATURA_COMUN_ASIGNATURA;
-
     SELECT
         D.CORR_ASIGNATURA_COMUN_ASIGNATURA,
         A.CORR_ASIGNATURA,
@@ -36,7 +25,8 @@ BEGIN
         C.NOMBRE_CARRERA,
         A.CODIGO_ASIGNATURA,
         A.NOMBRE_ASIGNATURA,
-        A.UNIDADES_VALORATIVAS,
+        A.CORR_PERIODO_CURSO,
+        P.NOMBRE_PERIODO,
         A.ACTIVO,
         CONVERT(bit, CASE WHEN D.CORR_ASIGNATURA_COMUN = @CORR_ASIGNATURA_COMUN THEN 1 ELSE 0 END) AS ASOCIADO,
         CONVERT(bit, CASE
@@ -74,6 +64,9 @@ BEGIN
     INNER JOIN dbo.ACA_FACULTADES F
         ON F.CORR_FACULTAD = C.CORR_FACULTAD
        AND F.CORR_EMPRESA = C.CORR_EMPRESA
+    INNER JOIN dbo.ACA_PERIODOS_CURSO P
+        ON P.CORR_PERIODO_CURSO = A.CORR_PERIODO_CURSO
+       AND P.CORR_EMPRESA = A.CORR_EMPRESA
     LEFT JOIN dbo.V_ACA_ASIGNATURAS_CARRERAS VC
         ON VC.CORR_EMPRESA = A.CORR_EMPRESA
        AND VC.CORR_CARRERA = A.CORR_CARRERA
@@ -91,20 +84,7 @@ BEGIN
               A.ACTIVO = 1
               AND VC.ACTIVO = 1
               AND D.CORR_ASIGNATURA_COMUN IS NULL
-              AND
-              (
-                  @NOMBRE_ASIGNATURA_BASE IS NULL
-                  OR CHARINDEX
-                     (
-                         @NOMBRE_ASIGNATURA_BASE COLLATE Latin1_General_100_CI_AI,
-                         LTRIM(RTRIM(A.NOMBRE_ASIGNATURA)) COLLATE Latin1_General_100_CI_AI
-                     ) > 0
-                  OR CHARINDEX
-                     (
-                         LTRIM(RTRIM(A.NOMBRE_ASIGNATURA)) COLLATE Latin1_General_100_CI_AI,
-                         @NOMBRE_ASIGNATURA_BASE COLLATE Latin1_General_100_CI_AI
-                     ) > 0
-              )
+              AND A.CORR_PERIODO_CURSO = AC.CORR_PERIODO_CURSO
           )
       )
     ORDER BY F.NOMBRE_FACULTAD, C.NOMBRE_CARRERA, A.CODIGO_ASIGNATURA;

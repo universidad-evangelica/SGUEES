@@ -1,5 +1,5 @@
 -- Qué hace: vincula o desvincula una asignatura concreta de un concepto común.
--- Cómo lo hace: valida empresa, carrera, similitud con la primera asignatura y duplicados; luego registra la bitácora.
+-- Cómo lo hace: valida empresa, carrera y duplicados; luego registra la bitácora.
 CREATE OR ALTER PROCEDURE dbo.PRAL_MTTO_ACA_ASIGNATURAS_COMUNES_ASIGNATURAS
     @CORR_EMPRESA int,
     @CORR_ASIGNATURA_COMUN int,
@@ -22,19 +22,19 @@ BEGIN
            OR @ACTIVO IS NULL
             THROW 51000, N'Empresa, usuario, asignatura común, asignatura y estado son requeridos.', 1;
 
-        IF NOT EXISTS
-        (
-            SELECT 1
-            FROM dbo.ACA_ASIGNATURAS_COMUNES WITH (UPDLOCK, HOLDLOCK)
-            WHERE CORR_EMPRESA = @CORR_EMPRESA
-              AND CORR_ASIGNATURA_COMUN = @CORR_ASIGNATURA_COMUN
-              AND (@ACTIVO = 0 OR ACTIVO = 1)
-        )
+        DECLARE @CORR_PERIODO_COMUN int;
+        SELECT @CORR_PERIODO_COMUN = CORR_PERIODO_CURSO
+        FROM dbo.ACA_ASIGNATURAS_COMUNES WITH (UPDLOCK, HOLDLOCK)
+        WHERE CORR_EMPRESA = @CORR_EMPRESA
+          AND CORR_ASIGNATURA_COMUN = @CORR_ASIGNATURA_COMUN
+          AND (@ACTIVO = 0 OR ACTIVO = 1);
+
+        IF @CORR_PERIODO_COMUN IS NULL
             THROW 51000, N'La asignatura común no existe, está inactiva o no pertenece a la empresa de la sesión.', 1;
 
-        DECLARE @CORR_CARRERA int, @NOMBRE_ASIGNATURA nvarchar(250);
+        DECLARE @CORR_CARRERA int, @CORR_PERIODO_ASIGNATURA int;
         SELECT @CORR_CARRERA = A.CORR_CARRERA,
-               @NOMBRE_ASIGNATURA = LTRIM(RTRIM(A.NOMBRE_ASIGNATURA))
+               @CORR_PERIODO_ASIGNATURA = A.CORR_PERIODO_CURSO
         FROM dbo.ACA_ASIGNATURAS A WITH (UPDLOCK, HOLDLOCK)
         WHERE A.CORR_EMPRESA = @CORR_EMPRESA
           AND A.CORR_ASIGNATURA = @CORR_ASIGNATURA
@@ -45,6 +45,9 @@ BEGIN
         IF @CORR_CARRERA IS NULL
             THROW 51000, N'Seleccione una asignatura activa de una carrera de la empresa.', 1;
 
+        IF @ACTIVO = 1 AND @CORR_PERIODO_ASIGNATURA <> @CORR_PERIODO_COMUN
+            THROW 51000, N'La asignatura debe pertenecer al mismo período de curso de la asignatura común.', 1;
+
         IF @ACTIVO = 1 AND NOT EXISTS
         (
             SELECT 1
@@ -54,31 +57,6 @@ BEGIN
               AND ACTIVO = 1
         )
             THROW 51000, N'La carrera, su facultad y su área deben estar activas.', 1;
-
-        DECLARE @NOMBRE_ASIGNATURA_BASE nvarchar(250);
-
-        SELECT TOP (1)
-            @NOMBRE_ASIGNATURA_BASE = LTRIM(RTRIM(A0.NOMBRE_ASIGNATURA))
-        FROM dbo.ACA_ASIGNATURAS_COMUNES_DETALLES D0 WITH (UPDLOCK, HOLDLOCK)
-        INNER JOIN dbo.ACA_ASIGNATURAS A0
-            ON A0.CORR_ASIGNATURA = D0.CORR_ASIGNATURA
-        WHERE D0.CORR_EMPRESA = @CORR_EMPRESA
-          AND D0.CORR_ASIGNATURA_COMUN = @CORR_ASIGNATURA_COMUN
-        ORDER BY D0.CORR_ASIGNATURA_COMUN_ASIGNATURA;
-
-        IF @ACTIVO = 1
-           AND @NOMBRE_ASIGNATURA_BASE IS NOT NULL
-           AND CHARINDEX
-               (
-                   @NOMBRE_ASIGNATURA_BASE COLLATE Latin1_General_100_CI_AI,
-                   @NOMBRE_ASIGNATURA COLLATE Latin1_General_100_CI_AI
-               ) = 0
-           AND CHARINDEX
-               (
-                   @NOMBRE_ASIGNATURA COLLATE Latin1_General_100_CI_AI,
-                   @NOMBRE_ASIGNATURA_BASE COLLATE Latin1_General_100_CI_AI
-               ) = 0
-            THROW 51000, N'Las asignaturas adicionales deben tener un nombre igual o similar a la primera asignatura asociada.', 1;
 
         DECLARE @ID int, @COMUN_EXISTENTE int, @ANTES nvarchar(max), @DESPUES nvarchar(max);
 
@@ -162,7 +140,8 @@ BEGIN
             C.NOMBRE_CARRERA,
             A.CODIGO_ASIGNATURA,
             A.NOMBRE_ASIGNATURA,
-            A.UNIDADES_VALORATIVAS,
+            A.CORR_PERIODO_CURSO,
+            P.NOMBRE_PERIODO,
             A.ACTIVO,
             @ACTIVO AS ASOCIADO,
             CONVERT(bit, 0) AS ASIGNADA_A_OTRA_COMUN,
@@ -193,6 +172,9 @@ BEGIN
         INNER JOIN dbo.ACA_FACULTADES F
             ON F.CORR_FACULTAD = C.CORR_FACULTAD
            AND F.CORR_EMPRESA = C.CORR_EMPRESA
+        INNER JOIN dbo.ACA_PERIODOS_CURSO P
+            ON P.CORR_PERIODO_CURSO = A.CORR_PERIODO_CURSO
+           AND P.CORR_EMPRESA = A.CORR_EMPRESA
         WHERE A.CORR_EMPRESA = @CORR_EMPRESA
           AND A.CORR_ASIGNATURA = @CORR_ASIGNATURA;
     END TRY
