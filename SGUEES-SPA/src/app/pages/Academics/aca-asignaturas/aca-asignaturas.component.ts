@@ -3,7 +3,6 @@ import { TipoPractica } from '../aca-tipos-practica/models/tipo-practica';
 import { Component, OnInit, OnDestroy, ViewChild } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { DxFormComponent } from 'devextreme-angular';
-import { confirm } from 'devextreme/ui/dialog';
 import { forkJoin, Subject } from 'rxjs';
 import { finalize, takeUntil } from 'rxjs/operators';
 import { CBaseComponent } from 'src/app/FxAPI/CBaseComponent.component';
@@ -13,7 +12,7 @@ import { NotifyType } from 'src/app/shared/models/NotifyType';
 import { AcaAsignaturasService } from './aca-asignaturas.service';
 import { AcaPeriodosCursoService } from '../aca-periodos-curso/aca-periodos-curso.service';
 import { PeriodoCurso } from '../aca-periodos-curso/models/periodo-curso';
-import { Asignatura, CarreraAsignatura, PlanAsignatura } from './models/asignatura';
+import { Asignatura, CarreraAsignatura, ModalidadAsignatura } from './models/asignatura';
 @Component({ standalone: false, selector: 'app-aca-asignaturas', templateUrl: './aca-asignaturas.component.html', styleUrls: ['./aca-asignaturas.component.scss'] })
 export class AcaAsignaturasComponent extends CBaseComponent implements OnInit, OnDestroy {
     @ViewChild('formulario')
@@ -25,7 +24,8 @@ export class AcaAsignaturasComponent extends CBaseComponent implements OnInit, O
     filtroCarrera: number | null = null;
     facultadesFiltro: { id: number; nombre: string }[] = [];
     carrerasFiltro: CarreraAsignatura[] = [];
-    conPlanCount = 0;
+    modalidades: ModalidadAsignatura[] = [];
+    modalidadesDisponibles: ModalidadAsignatura[] = [];
     tiposPractica: TipoPractica[] = [];
     tiposDisponibles: TipoPractica[] = [];
     rows: Asignatura[] = [];
@@ -41,12 +41,6 @@ export class AcaAsignaturasComponent extends CBaseComponent implements OnInit, O
     draft: Asignatura | null = null;
     busy = false;
     catalogosListos = false;
-    readonly alcances=[{id:true,nombre:'General'},{id:false,nombre:'Específica'}];
-    filtro = 'TODAS';
-    filtros = [{ id: 'TODAS', nombre: 'Todas' }, { id: 'CON', nombre: 'Con plan' }, { id: 'SIN', nombre: 'Sin plan' }];
-    planes: PlanAsignatura[] = [];
-    asignaturaPlanes: Asignatura | null = null;
-    planesVisible = false;
     private readonly destroy$ = new Subject<void>();
     private alive = true;
     constructor(public override appInfoService: AppInfoService, public override router: ActivatedRoute, private service: AcaAsignaturasService, private periodosService: AcaPeriodosCursoService, private tiposService: AcaTiposPracticaService) { super(appInfoService, router); }
@@ -62,8 +56,8 @@ export class AcaAsignaturasComponent extends CBaseComponent implements OnInit, O
             return;
         this.busy = true;
         this.catalogosListos = false;
-        forkJoin([this.service.getAll(), this.service.carreras(), this.periodosService.getAll(), this.tiposService.getAll()]).pipe(takeUntil(this.destroy$), finalize(() => this.busy = false)).subscribe({ next: ([a, c, p, t]) => {
-                const error = [a, c, p, t].find(r => !r.Result);
+        forkJoin([this.service.getAll(), this.service.carreras(), this.periodosService.getAll(), this.tiposService.getAll(), this.service.modalidades()]).pipe(takeUntil(this.destroy$), finalize(() => this.busy = false)).subscribe({ next: ([a, c, p, t, m]) => {
+                const error = [a, c, p, t, m].find(r => !r.Result);
                 if (error) {
                     this.error(error);
                     return;
@@ -72,33 +66,31 @@ export class AcaAsignaturasComponent extends CBaseComponent implements OnInit, O
                 this.carreras = c.Data;
                 this.facultadesFiltro = Array.from(new Map(this.carreras.map(carrera => [carrera.CORR_FACULTAD, carrera.NOMBRE_FACULTAD])), ([id, nombre]) => ({ id, nombre }));
                 this.carrerasFiltro = this.carreras.filter(carrera => !this.filtroFacultad || carrera.CORR_FACULTAD === this.filtroFacultad);
-                this.conPlanCount = this.rows.filter(row => (row.CANTIDAD_PLANES ?? 0) > 0).length;
                 this.periodos = p.Data;
                 this.tiposPractica = t.Data;
+                this.modalidades = m.Data;
                 this.catalogosListos = true;
                 this.filtrar();
             }, error: e => this.error(e) });
     }
     filtrar(): void {
         this.visibles = this.rows.filter(r => (!this.filtroFacultad || r.ES_GENERAL || r.CORR_FACULTAD === this.filtroFacultad)
-            && (!this.filtroCarrera || r.ES_GENERAL || r.CORR_CARRERA === this.filtroCarrera)
-            && (this.filtro === 'TODAS' || (this.filtro === 'CON' ? (r.CANTIDAD_PLANES ?? 0) > 0 : (r.CANTIDAD_PLANES ?? 0) === 0)));
+            && (!this.filtroCarrera || r.ES_GENERAL || r.CORR_CARRERA === this.filtroCarrera));
     }
     filtrarCarrera(value:number|null):void {this.filtroCarrera=value ? Number(value) : null;this.filtrar();}
-    filtrarAsociacion(value:string):void {this.filtro=value;this.filtrar();}
     filtrarFacultad(value:number|null=this.filtroFacultad): void {
         this.filtroFacultad=value ? Number(value) : null;
         this.filtroCarrera = null;
         this.carrerasFiltro = this.carreras.filter(carrera => !this.filtroFacultad || carrera.CORR_FACULTAD === this.filtroFacultad);
         this.filtrar();
     }
-    limpiarFiltros(): void { this.filtroFacultad = null; this.filtroCarrera = null; this.filtro = 'TODAS'; this.carrerasFiltro = this.carreras; this.filtrar(); }
+    limpiarFiltros(): void { this.filtroFacultad = null; this.filtroCarrera = null; this.carrerasFiltro = this.carreras; this.filtrar(); }
     nuevo(): void {
         if (!this.permiteAdd || this.busy || !this.catalogosListos)
             return;
         const d = new Date();
         const fecha = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        this.draft = { CORR_ASIGNATURA: 0, ES_GENERAL: false, CORR_CARRERA: null, CORR_FACULTAD: null, CODIGO_ASIGNATURA: '', ALIAS: null, NOMBRE_ASIGNATURA: '', UNIDADES_VALORATIVAS: null, FECHA_APERTURA: fecha, CORR_PERIODO_CURSO: null, ACTIVO: true };
+        this.draft = { CORR_ASIGNATURA: 0, CORR_MODALIDAD: null, ES_GENERAL: false, CORR_CARRERA: null, CORR_FACULTAD: null, CODIGO_ASIGNATURA: '', ALIAS: null, NOMBRE_ASIGNATURA: '', UNIDADES_VALORATIVAS: null, FECHA_APERTURA: fecha, CORR_PERIODO_CURSO: null, ACTIVO: true };
         this.prepararEditor();
     }
     editar(row: Asignatura): void { if (!this.permiteEdit || this.busy || !this.catalogosListos)
@@ -112,9 +104,9 @@ export class AcaAsignaturasComponent extends CBaseComponent implements OnInit, O
         this.facultades = Array.from(mapa, ([id, nombre]) => ({ id, nombre }));
         this.periodosDisponibles = this.periodos.filter(p => p.ACTIVO || p.CORR_PERIODO_CURSO === this.draft!.CORR_PERIODO_CURSO);
         this.tiposDisponibles=this.tiposPractica.filter(t=>t.ACTIVO||t.CORR_TIPO_PRACTICA===this.draft!.CORR_TIPO_PRACTICA);
+        this.modalidadesDisponibles=this.modalidades.filter(m=>m.ACTIVO || m.CORR_MODALIDAD===this.draft!.CORR_MODALIDAD);
         this.actualizarCarreras();
     }
-    cambioGeneral = (e:{value:boolean}):void => {if(this.draft)this.draft.ES_GENERAL=e.value;};
     cambioFacultad = (e: {
         value: number | null;
     }): void => {
@@ -149,51 +141,11 @@ export class AcaAsignaturasComponent extends CBaseComponent implements OnInit, O
                 this.draft = null;
                 this.permiteSalir = true;
                 recargar = true;
-                this.notifyFx('Asignatura guardada. Puede asociarla a un plan cuando corresponda.', NotifyType.Success);
+                this.notifyFx('Asignatura guardada.', NotifyType.Success);
             }, error: e => this.error(e) });
     }
-    verPlanes(row: Asignatura): void {
-        if (this.busy || this.draft)
-            return;
-        this.asignaturaPlanes = row;
-        this.planes = [];
-        this.planesVisible = true; this.permiteSalir = false;
-        this.cargarPlanes();
-    }
-    private cargarPlanes(): void {
-        if (!this.asignaturaPlanes)
-            return;
-        this.busy = true;
-        this.service.planes(this.asignaturaPlanes.CORR_ASIGNATURA).pipe(takeUntil(this.destroy$), finalize(() => this.busy = false)).subscribe({ next: r => { if (r.Result)
-                this.planes = r.Data;
-            else
-                this.error(r); }, error: e => this.error(e) });
-    }
-    get planActual():PlanAsignatura|undefined {return this.planes.find(p=>p.ASOCIADO);}
-    async cambiarPlan(row: PlanAsignatura): Promise<void> {
-        if (!this.permiteEdit || this.busy || !this.asignaturaPlanes || row.EN_USO || (!row.ASOCIADO && row.ASIGNADA_OTRO_PLAN))
-            return;
-        const asignatura = this.asignaturaPlanes;
-        if (!await confirm(`${row.ASOCIADO ? 'Retirar del' : 'Asociar al'} plan ${row.CODIGO_PLAN}?`, 'Planes de la asignatura'))
-            return;
-        if (!this.alive || this.busy || !this.planesVisible || this.asignaturaPlanes !== asignatura)
-            return;
-        let recargar = false;
-        this.busy = true;
-        this.service.guardarPlan({ CORR_ASIGNATURA: asignatura.CORR_ASIGNATURA, CORR_PLAN_ACADEMICO: row.CORR_PLAN_ACADEMICO, ACTIVO: !row.ASOCIADO, VERSION: row.VERSION })
-            .pipe(takeUntil(this.destroy$), finalize(() => { this.busy = false; if (recargar && this.alive)
-            this.cargarPlanes(); })).subscribe({ next: r => { if (!r.Result) {
-                this.error(r);
-                return;
-            } recargar = true; this.notifyFx('Asociación actualizada.', NotifyType.Success); }, error: e => this.error(e) });
-    }
-    cerrarPlanes(): void { if (!this.busy) this.planesVisible = false; }
-    ocultarPlanes(e: { cancel?: boolean }): void {
-        if (this.busy) { e.cancel = true; return; }
-        this.planesVisible = false; this.asignaturaPlanes = null; this.permiteSalir = true; this.cargar();
-    }
     cambiarSeccion(next: number): void {
-        if (this.busy || this.draft || this.catalogoEditando || this.planesVisible || this.tab === next) return;
+        if (this.busy || this.draft || this.catalogoEditando || this.tab === next) return;
         this.tab = next;
         if (next === 0) this.cargar();
     }

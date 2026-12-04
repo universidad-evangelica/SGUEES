@@ -7,6 +7,7 @@ namespace sguees.Repositories
     {
         Task<CResult> GetAllAsync(ACA_ASIGNATURASParam data);
         Task<CResult> GuardarAsync(ACA_ASIGNATURASTable data, string user, string station);
+        Task<CResult> Modalidades(int empresa);
         Task<CResult> Carreras(int empresa);
         Task<CResult> MateriasPractica(int empresa, int facultad, int carrera);
         Task<CResult> AsignarPractica(int empresa, ACA_ASIGNATURAS_PRACTICAInput data, string user, string station);

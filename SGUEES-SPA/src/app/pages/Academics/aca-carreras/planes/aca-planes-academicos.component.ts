@@ -11,7 +11,7 @@ import { NotifyType } from 'src/app/shared/models/NotifyType';
 import { cleanApiMessage, getApiErrorMessage } from 'src/app/shared/mtto/mtto-api-messages';
 import { AcaPlanesAcademicosService, ModalidadPlan, PlanAcademico } from './aca-planes-academicos.service';
 
-@Component({ standalone: true, imports:[CommonModule,DxFormModule,DxDataGridModule,DxButtonModule,DxPopupModule], selector: 'app-aca-planes-academicos', templateUrl: './aca-planes-academicos.component.html' })
+@Component({ standalone: true, imports:[CommonModule,DxFormModule,DxDataGridModule,DxButtonModule,DxPopupModule], selector: 'app-aca-planes-academicos', templateUrl: './aca-planes-academicos.component.html', styles: ['.plan-editor-actions{display:flex;justify-content:flex-start;flex-wrap:wrap;gap:8px;margin-top:12px}'] })
 export class AcaPlanesAcademicosComponent implements OnChanges, OnDestroy {
     @Output() planSeleccionado=new EventEmitter<PlanAcademico|null>();
     @Input() carreraId = 0;

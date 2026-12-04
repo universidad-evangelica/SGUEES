@@ -20,7 +20,7 @@ namespace sguees.Models
         public int CORR_FACULTAD { get; set; }
         public string NOMBRE_FACULTAD { get; set; }
         public int CORR_AREA_ACADEMICA { get; set; }
-        public int CANTIDAD_CICLOS { get; set; }
+        public int CANTIDAD_CICLOS_ACTIVOS { get; set; }
         public int CANTIDAD_NIVELES { get; set; }
         public int CANTIDAD_ASIGNATURAS { get; set; }
     }
@@ -67,6 +67,8 @@ namespace sguees.Models
     }
     public sealed class ACA_PLAN_MATERIAView
     {
+        public int? CORR_MODALIDAD { get; set; }
+        public string NOMBRE_MODALIDAD { get; set; }
         public int CORR_PERIODO_CURSO { get; set; }
         public string NOMBRE_CARRERA { get; set; }
         public bool DE_ESTA_CARRERA { get; set; }
@@ -85,6 +87,19 @@ namespace sguees.Models
         public bool ASOCIADA { get; set; }
         public int? CORR_NIVEL_PLAN { get; set; }
         public int? SECUENCIA { get; set; }
+    }
+    public sealed class ACA_PLAN_CICLO_ACTIVOView
+    {
+        public int CORR_CICLO_ACADEMICO { get; set; }
+        public int CORR_AREA_ACADEMICA { get; set; }
+        public string NOMBRE_AREA { get; set; }
+        public short ANIO { get; set; }
+        public byte NUMERO_PERIODO { get; set; }
+        public string ESTADO { get; set; }
+        public DateTime FECHA_INICIO { get; set; }
+        public DateTime FECHA_FIN { get; set; }
+        public DateTime FECHA_INICIO_INSCRIPCION { get; set; }
+        public DateTime FECHA_FIN_INSCRIPCION { get; set; }
     }
     public class ACA_PLAN_CICLOView
     {

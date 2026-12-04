@@ -46,6 +46,7 @@ namespace sguees.Repositories
                     P("@CORR_EMPRESA", DbType.Int32, data.CORR_EMPRESA),
                     id,
                     P("@CORR_CARRERA", DbType.Int32, data.CORR_CARRERA),
+                    P("@CORR_MODALIDAD", DbType.Int32, data.CORR_MODALIDAD),
                     P("@CODIGO_ASIGNATURA", DbType.AnsiString, data.CODIGO_ASIGNATURA),
                     P("@ALIAS", DbType.String, data.ALIAS),
                     P("@NOMBRE_ASIGNATURA", DbType.String, data.NOMBRE_ASIGNATURA),
@@ -65,6 +66,7 @@ namespace sguees.Repositories
             finally { objData.objConnection.Close(); }
         }
 
+        public Task<CResult> Modalidades(int empresa) => Read<ACA_ASIGNATURAS_MODALIDADView>("V_ACA_ASIGNATURAS_MODALIDADES", new List<CParameter> { P("CORR_EMPRESA", DbType.Int32, empresa) });
         public Task<CResult> Carreras(int empresa) => Read<ACA_ASIGNATURAS_CARRERAView>("V_ACA_ASIGNATURAS_CARRERAS", new List<CParameter> { P("CORR_EMPRESA", DbType.Int32, empresa) });
         public Task<CResult> MateriasPractica(int empresa, int facultad, int carrera) => Read<ACA_ASIGNATURAS_PRACTICAView>("PRAL_DATA_ACA_ASIGNATURAS_PRACTICAS", new List<CParameter> {
             P("@CORR_EMPRESA", DbType.Int32, empresa), P("@CORR_FACULTAD", DbType.Int32, facultad), P("@CORR_CARRERA", DbType.Int32, carrera) }, true);

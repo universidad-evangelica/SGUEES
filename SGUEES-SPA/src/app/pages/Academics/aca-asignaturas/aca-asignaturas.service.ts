@@ -20,11 +20,13 @@ export class AcaAsignaturasService {
             return 'Ingrese el nombre (máximo 250 caracteres) y revise el alias (máximo 60).';
         if ((!model.ES_GENERAL && (!model.CORR_FACULTAD || !model.CORR_CARRERA)) || !model.CORR_PERIODO_CURSO || !model.FECHA_APERTURA)
             return 'Seleccione facultad y carrera para una asignatura específica, período y fecha de apertura.';
+        if (!Number.isSafeInteger(model.CORR_MODALIDAD) || (model.CORR_MODALIDAD ?? 0) <= 0) return 'Seleccione la modalidad de la asignatura.';
         const uv = model.UNIDADES_VALORATIVAS;
         if (uv == null || !Number.isFinite(uv) || uv < 0 || uv > 9999.99 || Math.abs(uv * 100 - Math.round(uv * 100)) > 0.000001)
             return 'Ingrese UV entre 0 y 9999.99 con máximo dos decimales. El cero es válido; el campo vacío no.';
         return null;
     }
+    modalidades(): Observable<IResult> { return this.repository.modalidades(); }
     carreras(): Observable<IResult> { return this.repository.carreras(); }
     materiasPractica(facultad: number, carrera: number): Observable<IResult> { return this.repository.materiasPractica(facultad, carrera); }
     asignarPractica(model: AsignarPracticaInput): Observable<IResult> { return this.repository.asignarPractica(model); }

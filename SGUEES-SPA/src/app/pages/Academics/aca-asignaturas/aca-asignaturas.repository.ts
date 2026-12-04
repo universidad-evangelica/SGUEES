@@ -15,6 +15,7 @@ export class AcaAsignaturasRepository {
             ? this.data.Put(model, this.controller, '', [], environment.UrlGENERALAPI)
             : this.data.Post(model, this.controller, '', environment.UrlGENERALAPI);
     }
+    modalidades(): Observable<IResult> { return this.data.Get(this.controller, 'Modalidades', [], environment.UrlGENERALAPI); }
     carreras(): Observable<IResult> { return this.data.Get(this.controller, 'Carreras', [], environment.UrlGENERALAPI); }
     materiasPractica(facultad: number, carrera: number): Observable<IResult> {
         return this.data.Get(this.controller, 'Practicas', [{ Parameter: 'CORR_FACULTAD', Value: facultad }, { Parameter: 'CORR_CARRERA', Value: carrera }], environment.UrlGENERALAPI);

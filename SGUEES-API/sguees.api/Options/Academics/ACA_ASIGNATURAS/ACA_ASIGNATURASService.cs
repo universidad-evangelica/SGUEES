@@ -33,9 +33,11 @@ namespace sguees.Services
                 return Task.FromResult(Error("Seleccione carrera para una asignatura específica, período y fecha; ingrese UV entre 0 y 9999.99 con máximo dos decimales."));
 
             if (data.CORR_TIPO_PRACTICA.HasValue && data.CORR_TIPO_PRACTICA <= 0) return Task.FromResult(Error("Seleccione un tipo de práctica válido o deje No aplica."));
+            if ((data.CORR_MODALIDAD ?? 0) <= 0) return Task.FromResult(Error("Seleccione la modalidad de la asignatura."));
             return repository.GuardarAsync(data, user, station);
         }
 
+        public Task<CResult> Modalidades(int empresa) => empresa > 0 ? repository.Modalidades(empresa) : Task.FromResult(Error("Empresa de sesión requerida."));
         public Task<CResult> Carreras(int empresa) => empresa > 0 ? repository.Carreras(empresa) : Task.FromResult(Error("Empresa de sesión requerida."));
         public Task<CResult> MateriasPractica(int empresa, int facultad, int carrera) => empresa > 0 && facultad > 0 && carrera > 0
             ? repository.MateriasPractica(empresa, facultad, carrera) : Task.FromResult(Error("Seleccione facultad y carrera."));

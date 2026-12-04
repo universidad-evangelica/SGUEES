@@ -45,12 +45,12 @@ namespace sguees.Repositories
                 var cabecera=(await LeerEstructura<ACA_PLAN_ESTRUCTURA_CABECERAView>(empresa,plan,"CABECERA")).Single();
                 var niveles=await LeerEstructura<ACA_PLAN_NIVELView>(empresa,plan,"NIVELES");
                 var materias=await LeerEstructura<ACA_PLAN_MATERIAView>(empresa,plan,"MATERIAS");
-                var ciclos=await LeerEstructura<ACA_PLAN_CICLOView>(empresa,plan,"CICLOS");
+                var ciclos=await LeerEstructura<ACA_PLAN_CICLO_ACTIVOView>(empresa,plan,"CICLOS_ACTIVOS");
                 var vinculos=await LeerEstructura<ACA_PLAN_VINCULOView>(empresa,plan,"VINCULOS");
                 var actual=(await LeerEstructura<ACA_PLAN_ESTRUCTURA_CABECERAView>(empresa,plan,"CABECERA")).Single();
                 if(!cabecera.VERSION_CURRICULO.SequenceEqual(actual.VERSION_CURRICULO))
                     return new CResult {ErrorCode=51009,ErrorMessage="El plan cambió durante la consulta. Actualice la pantalla."};
-                return new CResult {Result=true,Data=new {Cabecera=cabecera,Niveles=niveles,Asignaturas=materias,Ciclos=ciclos,Vinculos=vinculos}};
+                return new CResult {Result=true,Data=new {Cabecera=cabecera,Niveles=niveles,Asignaturas=materias,CiclosActivos=ciclos,Vinculos=vinculos}};
             }
             catch(Exception ex){return Error(ex.Message);}
         }

@@ -1,6 +1,8 @@
 export interface Asignatura {
     CORR_ASIGNATURA: number;
     ES_GENERAL: boolean;
+    CORR_MODALIDAD: number | null;
+    NOMBRE_MODALIDAD?: string;
     CORR_EMPRESA?: number;
     CORR_CARRERA: number | null;
     CORR_FACULTAD: number | null;
@@ -47,3 +49,5 @@ export interface AsociacionPlanInput {
     ACTIVO: boolean;
     VERSION: string | null;
 }
+
+export interface ModalidadAsignatura { CORR_MODALIDAD:number;NOMBRE_MODALIDAD:string;ACTIVO:boolean; }

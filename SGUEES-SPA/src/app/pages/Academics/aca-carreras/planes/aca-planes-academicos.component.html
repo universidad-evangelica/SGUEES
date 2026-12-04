@@ -46,7 +46,9 @@
             <dxi-item dataField="FECHA_VIGENCIA_FIN" editorType="dxDateBox" [label]="{text: 'Fin de vigencia (opcional)'}"
                 [editorOptions]="{type: 'date', dateSerializationFormat: 'yyyy-MM-dd', displayFormat: 'dd/MM/yyyy', showClearButton: true}"></dxi-item>
         </dx-form>
+        <div class="plan-editor-actions">
         <dx-button text="Guardar plan" icon="save" type="default" [disabled]="cargando || bloqueado" (onClick)="guardar()"></dx-button>
-        <dx-button text="Cancelar plan" [disabled]="cargando" (onClick)="editorVisible = false"></dx-button>
+        <dx-button text="Cancelar" [disabled]="cargando" (onClick)="editorVisible = false"></dx-button>
+        </div>
     </div>
 </dx-popup>
