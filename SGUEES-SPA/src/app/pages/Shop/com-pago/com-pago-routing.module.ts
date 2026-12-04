@@ -10,6 +10,7 @@ import { DxTabPanelModule } from 'devextreme-angular/ui/tab-panel';
 import { DxDropDownBoxModule } from 'devextreme-angular/ui/drop-down-box';
 import { DxCheckBoxModule } from 'devextreme-angular/ui/check-box';
 import { DxPopupModule } from 'devextreme-angular/ui/popup';
+import { DxDateBoxModule } from 'devextreme-angular/ui/date-box';
 import { DataGridMttoModule } from 'src/app/layouts/data-grid-mtto/data-grid-mtto.component';
 import { DataLookupModule } from 'src/app/layouts/data-lookup/data-lookup.component';
 import { BarraDataMttoModule } from 'src/app/layouts/barra-data-mtto/barra-data-mtto.component';
@@ -30,6 +31,7 @@ const routes: Routes = [{ path: '', component: ComPagoComponent }];
 		DxCheckBoxModule,
 		DxTabPanelModule,
 		DxPopupModule,
+		DxDateBoxModule,
 		DataGridMttoModule,
 		BarraDataMttoModule,
 		DataLookupModule,

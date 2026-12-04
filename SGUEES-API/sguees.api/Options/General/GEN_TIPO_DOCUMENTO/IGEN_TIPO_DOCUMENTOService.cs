@@ -12,5 +12,6 @@ namespace sguees.Services
 		Task<CResult> UpdateAsync(GEN_TIPO_DOCUMENTOTable Data, string vLOGIN_SISTEMA, string vESTACION);
 		Task<CResult> DeleteAsync(GEN_TIPO_DOCUMENTOTable Data, string vLOGIN_SISTEMA, string vESTACION);
 		Task<CResult> GetTipoDocumentosAsync(GEN_TIPO_DOCUMENTOParam xWhere);
+		Task<CResult> GetTipoDocumentosPagoAsync(GEN_TIPO_DOCUMENTOParam xWhere);
 	}
 }

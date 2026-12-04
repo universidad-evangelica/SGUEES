@@ -41,24 +41,13 @@
 </app-barra-data-mtto>
 
 <div class="content-block dx-card responsive-paddings" *ngIf="!isBrowse()">
-	<dx-form #fData id="fData" [formData]="model" [labelLocation]="'top'" [colCount]="10" [items]="items">
+	<dx-form #fData id="fData" [formData]="model" [labelLocation]="'top'" [colCount]="2" [items]="items">
 		<div *dxTemplate="let cellInfo of 'ESTADO_PAGOLookup'">
 			<app-data-lookup
 				[model]="mESTADO_PAGO"
 				[(value)]="model.ESTADO_PAGO"
 				[selectedRowKeys]="selectedLookUpLista"
 				[readOnly]="true"
-			>
-			</app-data-lookup>
-		</div>
-		<div *dxTemplate="let cellInfo of 'CORR_TIPO_DOCLookup'">
-			<app-data-lookup
-				[model]="mCORR_TIPO_DOC"
-				[(value)]="model.CORR_TIPO_DOC"
-				[valueExpr]="'CORR_TIPO_DOC'"
-				[displayExpr]="'NOMBRE_TIPO_DOC'"
-				[selectedRowKeys]="selectedLookUpCORR_TIPO_DOC"
-				[readOnly]="readOnly"
 			>
 			</app-data-lookup>
 		</div>
@@ -98,19 +87,39 @@
 			>
 			</app-data-lookup>
 		</div>
+		<div *dxTemplate="let cellInfo of 'CORR_TIPO_MOVIMIENTOLookup'">
+			<app-data-lookup
+				[model]="mCORR_TIPO_MOVIMIENTO"
+				[(value)]="model.CORR_TIPO_MOVIMIENTO"
+				[valueExpr]="'CORR_TIPO_MOVIMIENTO'"
+				[displayExpr]="'NOMBRE_TIPO_MOVIMIENTO'"
+				[lookupColumns]="tipoMovimientoLookupColumns"
+				[selectedRowKeys]="selectedLookUpCORR_TIPO_MOVIMIENTO"
+				[readOnly]="readOnly"
+			>
+			</app-data-lookup>
+		</div>
+		<div *dxTemplate="let cellInfo of 'FECHA_PAGOForma'">
+			<dx-date-box
+				[(value)]="model.FECHA_PAGO"
+				displayFormat="dd/MM/yyyy"
+				[useMaskBehavior]="true"
+				[readOnly]="readOnly"
+				(onValueChanged)="alCambiarFechaPago()"
+			>
+			</dx-date-box>
+		</div>
 	</dx-form>
 
 	<dx-tab-panel
-		[height]="'100%'"
+		class="pago-tab-panel"
 		[loop]="false"
 		[animationEnabled]="false"
 		[swipeEnabled]="true"
 		[(selectedIndex)]="IndexTab"
 	>
 		<dxi-item title="Documentos" icon="doc">
-			<div class="form">
-				<div class="dx-fieldset">
-					<div class="dx-field">
+			<div class="pago-grid-host">
 						<dx-data-grid
 							#gridDetalle
 							[dataSource]="mCOM_PAGO_DETA"
@@ -165,27 +174,23 @@
 							></dxo-editing>
 							<dxo-search-panel [visible]="true"></dxo-search-panel>
 							<dxo-paging [enabled]="false"></dxo-paging>
-							<dxi-column dataField="NUMERO_DOCUMENTO" caption="No. Documento" [width]="140" [allowEditing]="false"></dxi-column>
-							<dxi-column dataField="NOMBRE_TIPO_DOC" caption="Tipo Doc." [width]="180" [allowEditing]="false"></dxi-column>
-							<dxi-column dataField="FECHA_DOCUMENTO" caption="Fecha Doc." dataType="date" [width]="110" [allowEditing]="false"></dxi-column>
-							<dxi-column dataField="TOTAL_DOCUMENTO" caption="Total Doc." dataType="number" [width]="120" format="#,##0.00" [allowEditing]="false"></dxi-column>
-							<dxi-column dataField="MONTO_INICIAL" caption="Saldo Inicial" dataType="number" [width]="120" format="#,##0.00" [allowEditing]="false"></dxi-column>
-							<dxi-column dataField="MONTO_PAGO" caption="Monto Pago" dataType="number" [width]="120" format="#,##0.00"></dxi-column>
-							<dxi-column dataField="MONTO_FINAL" caption="Saldo Final" dataType="number" [width]="120" format="#,##0.00" [allowEditing]="false"></dxi-column>
+							<dxi-column dataField="NUMERO_DOCUMENTO" caption="No. Documento" [minWidth]="140" [allowEditing]="false"></dxi-column>
+							<dxi-column dataField="NOMBRE_TIPO_DOC" caption="Tipo Doc." [minWidth]="120" [allowEditing]="false"></dxi-column>
+							<dxi-column dataField="FECHA_DOCUMENTO" caption="Fecha Doc." dataType="date" [minWidth]="120" [allowEditing]="false"></dxi-column>
+							<dxi-column dataField="TOTAL_DOCUMENTO" caption="Total Doc." dataType="number" [minWidth]="120" format="#,##0.00" [allowEditing]="false"></dxi-column>
+							<dxi-column dataField="MONTO_INICIAL" caption="Saldo Inicial" dataType="number" [minWidth]="120" format="#,##0.00" [allowEditing]="false"></dxi-column>
+							<dxi-column dataField="MONTO_PAGO" caption="Monto Pago" dataType="number" [minWidth]="120" format="#,##0.00"></dxi-column>
+							<dxi-column dataField="MONTO_FINAL" caption="Saldo Final" dataType="number" [minWidth]="120" format="#,##0.00" [allowEditing]="false"></dxi-column>
 							<dxo-summary>
 								<dxi-total-item column="CORR_DETA" summaryType="count" valueFormat="#,##0" displayFormat="Cant: {0}"></dxi-total-item>
 								<dxi-total-item column="MONTO_PAGO" summaryType="sum" valueFormat="#,##0.00" displayFormat="Total: {0}"></dxi-total-item>
 							</dxo-summary>
 						</dx-data-grid>
-					</div>
-				</div>
 			</div>
 		</dxi-item>
 
 		<dxi-item title="Contabilidad" icon="money">
-			<div class="form">
-				<div class="dx-fieldset">
-					<div class="dx-field">
+			<div class="pago-grid-host">
 						<dx-data-grid
 							[dataSource]="mCOM_PAGO_CONTA"
 							[columnAutoWidth]="false"
@@ -228,20 +233,18 @@
 							></dxo-editing>
 							<dxo-search-panel [visible]="true"></dxo-search-panel>
 							<dxo-paging [enabled]="false"></dxo-paging>
-							<dxi-column dataField="CUENTA_CONTABLE" caption="Cuenta" [width]="130"></dxi-column>
-							<dxi-column dataField="NOMBRE_CUENTA" caption="Nombre Cuenta" [width]="240" [allowEditing]="false"></dxi-column>
-							<dxi-column dataField="NOMBRE_TRAN" caption="Concepto" [width]="280"></dxi-column>
-							<dxi-column dataField="CORR_CENTRO_COSTO" caption="Centro Costo" [width]="120"></dxi-column>
-							<dxi-column dataField="NOMBRE_AUXILIAR" caption="Auxiliar" [width]="180" [allowEditing]="false"></dxi-column>
-							<dxi-column dataField="MONTO_CARGO" caption="Cargo" dataType="number" [width]="120" format="#,##0.00"></dxi-column>
-							<dxi-column dataField="MONTO_ABONO" caption="Abono" dataType="number" [width]="120" format="#,##0.00"></dxi-column>
+							<dxi-column dataField="CUENTA_CONTABLE" caption="Cuenta" [minWidth]="120"></dxi-column>
+							<dxi-column dataField="NOMBRE_CUENTA" caption="Nombre Cuenta" [minWidth]="180" [allowEditing]="false"></dxi-column>
+							<dxi-column dataField="NOMBRE_TRAN" caption="Concepto" [minWidth]="180"></dxi-column>
+							<dxi-column dataField="CORR_CENTRO_COSTO" caption="Centro Costo" [minWidth]="120"></dxi-column>
+							<dxi-column dataField="NOMBRE_AUXILIAR" caption="Auxiliar" [minWidth]="140" [allowEditing]="false"></dxi-column>
+							<dxi-column dataField="MONTO_CARGO" caption="Cargo" dataType="number" [minWidth]="110" format="#,##0.00"></dxi-column>
+							<dxi-column dataField="MONTO_ABONO" caption="Abono" dataType="number" [minWidth]="110" format="#,##0.00"></dxi-column>
 							<dxo-summary>
 								<dxi-total-item column="MONTO_CARGO" summaryType="sum" valueFormat="#,##0.00" displayFormat="{0}"></dxi-total-item>
 								<dxi-total-item column="MONTO_ABONO" summaryType="sum" valueFormat="#,##0.00" displayFormat="{0}"></dxi-total-item>
 							</dxo-summary>
 						</dx-data-grid>
-					</div>
-				</div>
 			</div>
 		</dxi-item>
 	</dx-tab-panel>
@@ -275,7 +278,7 @@
 </dx-load-panel>
 
 <dx-popup
-	[width]="'90%'"
+	[width]="'65%'"
 	[height]="'85%'"
 	[showTitle]="true"
 	title="Documentos pendientes de pago"
@@ -310,6 +313,7 @@
 	></dxi-popup-toolbar-item>
 	<div *dxTemplate="let data of 'content'">
 		<dx-data-grid
+			#gridPendientes
 			[dataSource]="mCOM_PAGO_PENDIENTES"
 			[columnAutoWidth]="false"
 			[showBorders]="true"
@@ -329,12 +333,12 @@
 			<dxo-editing mode="cell" [allowUpdating]="true" [allowAdding]="false" [allowDeleting]="false"></dxo-editing>
 			<dxo-search-panel [visible]="true"></dxo-search-panel>
 			<dxo-filter-row [visible]="true"></dxo-filter-row>
-			<dxi-column dataField="SELECCION" caption="" dataType="boolean" [width]="80"></dxi-column>
+			<dxi-column dataField="SELECCION" caption="" dataType="boolean" [width]="125"></dxi-column>
 			<dxi-column dataField="NUMERO_DOCUMENTO" caption="No. Documento" [width]="140" [allowEditing]="false"></dxi-column>
-			<dxi-column dataField="NOMBRE_TIPO_DOC" caption="Tipo Doc." [width]="180" [allowEditing]="false"></dxi-column>
+			<dxi-column dataField="NOMBRE_TIPO_DOC" caption="Tipo Documento" [width]="180" [allowEditing]="false"></dxi-column>
 			<dxi-column dataField="FECHA_DOCUMENTO" caption="Fecha" dataType="date" [width]="110" [allowEditing]="false"></dxi-column>
 			<dxi-column dataField="TOTAL_DOCUMENTO" caption="Total" dataType="number" [width]="120" format="#,##0.00" [allowEditing]="false"></dxi-column>
-			<dxi-column dataField="SALDO_DOCUMENTO" caption="Saldo" dataType="number" [width]="120" format="#,##0.00" [allowEditing]="false"></dxi-column>
+			<dxi-column dataField="SALDO_DOCUMENTO" caption="Saldo Pendiente" dataType="number" [width]="120" format="#,##0.00" [allowEditing]="false"></dxi-column>
 		</dx-data-grid>
 	</div>
 </dx-popup>

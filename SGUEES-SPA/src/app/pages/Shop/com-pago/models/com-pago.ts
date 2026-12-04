@@ -5,6 +5,7 @@ export interface ComPago {
 	CORR_PAGO: number;
 	CORR_TIPO_DOC: number;
 	NOMBRE_TIPO_DOC?: string;
+	NOMBRE_MES?: string;
 	NOMBRE_CORTO_TIPO_DOC?: string;
 	CLASE_DOCUMENTO?: string;
 	SUMA_RESTA?: number;

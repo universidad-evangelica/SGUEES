@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -93,6 +93,20 @@ namespace sguees.Controllers
 		[Authorize(Policy = "/ban-soli-cheque|R")]
 		public async Task<CResult> GetCORR_TIPO_MOVIMIENTO_BAN_SOLI_CHEQUE([FromQuery] BAN_TIPO_MOVI_BANCARIOParam Data)
 			=> await GetTiposMoviLookupAsync(Data, soloCheques: true);
+
+		[HttpGet("GetCORR_TIPO_MOVIMIENTO_COM_PAGO")]
+		[Authorize(Policy = "/com-pago|R")]
+		public async Task<CResult> GetCORR_TIPO_MOVIMIENTO_COM_PAGO([FromQuery] BAN_TIPO_MOVI_BANCARIOParam Data)
+		{
+			Data.CORR_EMPRESA = int.Parse(User.Claims.ToList().SingleOrDefault(e => e.Type == "CORR_EMPRESA").Value);
+			var resultado = await _service.GetAllAsync(Data);
+			if (resultado.Result && resultado.Data is List<BAN_TIPO_MOVI_BANCARIOView> lista)
+			{
+				resultado.Data = lista.Where(x => x.ESTADO_TIPO_MOVIMIENTO == true).ToList();
+				resultado.RowsAffected = ((List<BAN_TIPO_MOVI_BANCARIOView>)resultado.Data).Count;
+			}
+			return resultado;
+		}
 
 		[HttpGet("GetCORR_TIPO_MOVIMIENTO_BAN_CONCILIA_BANCARIA")]
 		[Authorize(Policy = "/ban-concilia-bancaria|R")]
