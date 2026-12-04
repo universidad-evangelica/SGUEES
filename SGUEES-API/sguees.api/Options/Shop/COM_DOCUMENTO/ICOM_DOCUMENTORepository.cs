@@ -17,5 +17,6 @@ namespace eadmindevprojectmanagement.Repositories
 		Task<CResult> GetAllDocumentosCRAsync(List<CParameter> xWhere);
 		Task<CResult> GetAllAnularAsync(List<CParameter> xWhere);
 		Task<CResult> GetProvisionPorDocumentoAsync(List<CParameter> xWhere);
+		Task<CResult> GetPagosPorDocumentoAsync(List<CParameter> xWhere);
 	}
 }

@@ -21,6 +21,7 @@ namespace eadmindevprojectmanagement.Services
 		Task<CResult> GetAllDocumentosCRAsync(COM_DOCUMENTOParam xWhere);
 		Task<CResult> GetAllAnularAsync(COM_DOCUMENTOParam xWhere);
 		Task<CResult> GetProvisionAsync(COM_DOCUMENTOParam xWhere);
+		Task<CResult> GetPagosAsync(COM_DOCUMENTOParam xWhere);
 		Task<CResult> ProvisionarAsync(COM_DOCUMENTOTable Data, string vLOGIN_SISTEMA, string vESTACION);
 		Task<CResult> ContabilizarProvisionAsync(COM_DOCUMENTOTable Data);
 		Task<CResult> RegenerarProvisionContaAsync(COM_DOCUMENTOTable Data, string vLOGIN_SISTEMA, string vESTACION);

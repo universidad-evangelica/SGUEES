@@ -229,6 +229,14 @@ namespace eadmindevprojectmanagement.Controllers
 			return await _service.GetProvisionAsync(Data);
 		}
 
+		[HttpGet("GetPagos")]
+		[Authorize(Policy = "/com-documento|R")]
+		public async Task<CResult> GetPagos([FromQuery] COM_DOCUMENTOParam Data)
+		{
+			Data.CORR_EMPRESA = Empresa();
+			return await _service.GetPagosAsync(Data);
+		}
+
 		[HttpPut("Provisionar")]
 		[Authorize(Policy = "/com-documento|U")]
 		public async Task<IActionResult> Provisionar(COM_DOCUMENTOTable Data)

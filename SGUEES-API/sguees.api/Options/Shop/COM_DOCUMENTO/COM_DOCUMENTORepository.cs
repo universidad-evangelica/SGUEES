@@ -985,5 +985,76 @@ namespace eadmindevprojectmanagement.Repositories
 
 			return objResultado;
 		}
+
+		public async Task<CResult> GetPagosPorDocumentoAsync(List<CParameter> xWhere)
+		{
+			CResult objResultado = new();
+			try
+			{
+				var vQry = @"
+					SELECT
+						D.ANIO_PERIODO,
+						D.MES_PERIODO,
+						D.CORR_PAGO,
+						D.CORR_DETA,
+						D.MONTO_DOCUMENTO,
+						D.MONTO_INICIAL,
+						D.MONTO_PAGO,
+						D.MONTO_FINAL,
+						P.MONTO_PAGO AS MONTO_PAGO_TOTAL,
+						P.FECHA_SOLICITUD,
+						P.FECHA_PAGO,
+						P.ESTADO_PAGO,
+						P.NOMBRE_ESTADO_PAGO,
+						CASE
+							WHEN ISNULL(P.NOMBRE_TIPO_MOVIMIENTO, '') = '' THEN 'Sin movimiento bancario'
+							ELSE P.NOMBRE_TIPO_MOVIMIENTO
+						END AS FORMA_PAGO,
+						ISNULL(P.NOMBRE_BENEFICIARIO, '') AS NOMBRE_BENEFICIARIO,
+						ISNULL(P.NOMBRE_PARTIDA, '') AS NOMBRE_PARTIDA,
+						ISNULL(P.NOMBRE_TIPO_DOC, '') AS NOMBRE_TIPO_DOC,
+						ISNULL(P.CORR_CUENTA_BANCO, 0) AS CORR_CUENTA_BANCO,
+						ISNULL(CB.NOMBRE_CUENTA_BANCO, '') AS NOMBRE_CUENTA_BANCO,
+						ISNULL(P.CORR_DOCUMENTO_CHEQUE, 0) AS CORR_DOCUMENTO_CHEQUE,
+						ISNULL(P.CORRELATIVO, '') AS CORRELATIVO
+					FROM COM_PAGO_DETA D
+					INNER JOIN V_COM_PAGO P
+						ON D.CORR_EMPRESA = P.CORR_EMPRESA
+						AND D.ANIO_PERIODO = P.ANIO_PERIODO
+						AND D.MES_PERIODO = P.MES_PERIODO
+						AND D.CORR_PAGO = P.CORR_PAGO
+					LEFT JOIN V_BAN_CUENTA_BANCARIA CB
+						ON P.CORR_EMPRESA = CB.CORR_EMPRESA
+						AND P.CORR_CUENTA_BANCO = CB.CORR_CUENTA_BANCO
+					WHERE D.CORR_EMPRESA = @CORR_EMPRESA
+					AND D.ANIO_PERIODO_COM = @ANIO_PERIODO
+					AND D.MES_PERIODO_COM = @MES_PERIODO
+					AND D.CORR_DOCUMENTO_COM = @CORR_DOCUMENTO
+					ORDER BY P.FECHA_PAGO, D.ANIO_PERIODO, D.MES_PERIODO, D.CORR_PAGO, D.CORR_DETA";
+
+				var reader = await objData.GetDataReader(System.Data.CommandType.Text, vQry, xWhere);
+				var response = new List<COM_DOCUMENTO_PAGOView>().FromDataReader(reader).ToList();
+				reader.Close();
+
+				objResultado.Data = response;
+				objResultado.Result = true;
+				objResultado.RowsAffected = response.Count;
+				objResultado.ErrorCode = 0;
+				objResultado.ErrorMessage = "";
+			}
+			catch (System.Exception e)
+			{
+				objResultado.Data = null;
+				objResultado.Result = false;
+				objResultado.ErrorCode = -1;
+				objResultado.ErrorMessage = e.Message;
+			}
+			finally
+			{
+				objData.objConnection.Close();
+			}
+
+			return objResultado;
+		}
 	}
 }

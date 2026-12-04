@@ -51,6 +51,7 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 	mCORR_TIPO_MOVIMIENTO: any[] = [];
 	mCORR_PROVEEDOR: any[] = [];
 	claseMovimiento = '';
+	private formaPagoVisible = { movimiento: true, cuenta: true, cheque: false };
 	mESTADO_PAGO: any[] = [
 		{ Key: 'DI', Value: 'DIGITADO' },
 		{ Key: 'AP', Value: 'APLICADO' },
@@ -81,8 +82,7 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 		{ dataField: 'NOMBRE_CUENTA_BANCO', caption: 'Cuenta', width: 280 },
 	];
 	tipoChequeLookupColumns = [
-		{ dataField: 'CORR_TIPO_CHEQUE', caption: 'Código', width: 80 },
-		{ dataField: 'NOMBRE_TIPO_CHEQUE', caption: 'Tipo Cheque', width: 260 },
+		{ dataField: 'TIPO_CHEQUE_TEXTO', caption: 'Tipo de cheque', width: 320 },
 	];
 	tipoMovimientoLookupColumns = [
 		{ dataField: 'NOMBRE_TIPO_MOVIMIENTO', caption: 'Tipo movimiento', width: 260 },
@@ -172,7 +172,12 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 			.subscribe({
 				next: (response: any) => {
 					if (response.Result) {
-						this.mCORR_TIPO_CHEQUE = response.Data;
+						this.mCORR_TIPO_CHEQUE = (response.Data || [])
+							.filter((item: any) => item.ESTADO_TIPO_CHEQUE === true || item.ESTADO_TIPO_CHEQUE === 1)
+							.map((item: any) => ({
+								...item,
+								TIPO_CHEQUE_TEXTO: `${item.CORR_TIPO_CHEQUE} - ${item.NOMBRE_TIPO_CHEQUE}`,
+							}));
 					}
 				},
 				error: (error: any) => this.notifyFx(error, NotifyType.Error),
@@ -754,10 +759,16 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 					next: (response: any) => {
 						this.loadingVisible = false;
 						if (response.Result) {
-							this.mCOM_PAGO_PENDIENTES = (response.Data || []).map((x: any) => ({
-								...x,
-								SELECCION: false,
-							}));
+							this.mCOM_PAGO_PENDIENTES = (response.Data || []).map((x: any) => {
+								const saldo = this.redondearMonto(x.SALDO_DOCUMENTO);
+								return {
+									...x,
+									SELECCION: false,
+									SALDO_DOCUMENTO: saldo,
+									ABONO: saldo,
+									SALDO_TOTAL: 0,
+								};
+							});
 							this.popupVisiblePendientes = true;
 						} else {
 							this.notifyFx(response.ErrorMessage, NotifyType.Error);
@@ -793,6 +804,16 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 			this.notifyFx('Debe seleccionar al menos un documento.', NotifyType.Warning);
 			return;
 		}
+		const invalido = seleccionados.find((doc) => !this.abonoPendienteValido(doc));
+		if (invalido) {
+			const saldo = this.redondearMonto(invalido.SALDO_DOCUMENTO);
+			const documento = invalido.NUMERO_DOCUMENTO || invalido.NOMBRE_TIPO_DOC || 'el documento';
+			this.notifyFx(
+				`El abono de ${documento} debe ser mayor que cero y no puede pasar del saldo pendiente (${saldo.toFixed(2)}).`,
+				NotifyType.Warning
+			);
+			return;
+		}
 
 		const insertar = (index: number) => {
 			if (index >= seleccionados.length) {
@@ -804,6 +825,8 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 				return;
 			}
 			const doc = seleccionados[index];
+			const saldo = this.redondearMonto(doc.SALDO_DOCUMENTO);
+			const abono = this.redondearMonto(doc.ABONO);
 			const payload: any = {
 				CORR_EMPRESA: this.model.CORR_EMPRESA,
 				ANIO_PERIODO: this.model.ANIO_PERIODO,
@@ -814,9 +837,9 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 				MES_PERIODO_COM: Number(doc.MES_PERIODO_COM) || Number(doc.MES_PERIODO) || 0,
 				CORR_DOCUMENTO_COM: Number(doc.CORR_DOCUMENTO_COM) || Number(doc.CORR_DOCUMENTO) || 0,
 				MONTO_DOCUMENTO: doc.TOTAL_DOCUMENTO ?? doc.MONTO_DOCUMENTO ?? 0,
-				MONTO_INICIAL: doc.SALDO_DOCUMENTO ?? doc.MONTO_INICIAL ?? 0,
-				MONTO_PAGO: doc.SALDO_DOCUMENTO ?? doc.MONTO_PAGO ?? 0,
-				MONTO_FINAL: 0,
+				MONTO_INICIAL: saldo,
+				MONTO_PAGO: abono,
+				MONTO_FINAL: this.redondearMonto(saldo - abono),
 				GENERA_DETALLE_CONTABLE: true,
 				GENERA_CONCEPTO: true,
 			};
@@ -905,7 +928,7 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 		}
 		const confir = custom({
 			title: 'Confirmación',
-			messageHtml: '¿Desea borrar todo el detalle del pago?',
+			messageHtml: 'Se eliminarán todos los documentos ingresados, ¿Desea continuar?',
 			buttons: [
 				{
 					text: 'Sí',
@@ -1137,12 +1160,16 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 
 	selectedLookUpCORR_TIPO_MOVIMIENTO(vRow: any): any {
 		const row = vRow?.[0];
+		const corr = row?.CORR_TIPO_MOVIMIENTO ?? null;
 		this.claseMovimiento = row?.CLASE_MOVIMIENTO ?? '';
-		if (this.claseMovimiento !== 'CHQ' && this.model) {
-			this.model.CORR_TIPO_CHEQUE = null;
+		if (this.model) {
+			this.model.CORR_TIPO_MOVIMIENTO = corr;
+			if (this.claseMovimiento !== 'CHQ') {
+				this.model.CORR_TIPO_CHEQUE = null;
+			}
 		}
-		this.aplicarVisibilidadFormaPago();
-		return row?.CORR_TIPO_MOVIMIENTO ?? null;
+		setTimeout(() => this.aplicarVisibilidadFormaPago());
+		return corr;
 	}
 
 	alCambiarFechaPago(): void {
@@ -1222,9 +1249,44 @@ export class ComPagoComponent extends CBaseComponent implements OnInit {
 			return;
 		}
 		const cajaChica = !!this.model?.PAGADO_CAJA_CHICA;
-		form.itemOption('CORR_TIPO_MOVIMIENTO', 'visible', !cajaChica);
-		form.itemOption('CORR_CUENTA_BANCO', 'visible', !cajaChica);
-		form.itemOption('CORR_TIPO_CHEQUE', 'visible', !cajaChica && this.claseMovimiento === 'CHQ');
+		const esCheque = !cajaChica && this.claseMovimiento === 'CHQ';
+		const movimiento = !cajaChica;
+		const cuenta = !cajaChica;
+		if (this.formaPagoVisible.movimiento !== movimiento) {
+			form.itemOption('formaPago.CORR_TIPO_MOVIMIENTO', 'visible', movimiento);
+			this.formaPagoVisible.movimiento = movimiento;
+		}
+		if (this.formaPagoVisible.cuenta !== cuenta) {
+			form.itemOption('formaPago.CORR_CUENTA_BANCO', 'visible', cuenta);
+			this.formaPagoVisible.cuenta = cuenta;
+		}
+		if (this.formaPagoVisible.cheque !== esCheque) {
+			form.itemOption('formaPago.CORR_TIPO_CHEQUE', 'visible', esCheque);
+			this.formaPagoVisible.cheque = esCheque;
+		}
+	}
+
+	setAbonoPendiente = (newData: any, value: number, currentRow: any) => {
+		const saldo = this.redondearMonto(currentRow?.SALDO_DOCUMENTO);
+		let abono = this.redondearMonto(value);
+		if (abono < 0) {
+			abono = 0;
+		}
+		if (abono > saldo) {
+			abono = saldo;
+		}
+		newData.ABONO = abono;
+		newData.SALDO_TOTAL = this.redondearMonto(saldo - abono);
+	};
+
+	private abonoPendienteValido(doc: any): boolean {
+		const saldo = this.redondearMonto(doc?.SALDO_DOCUMENTO);
+		const abono = this.redondearMonto(doc?.ABONO);
+		return abono > 0 && abono <= saldo;
+	}
+
+	private redondearMonto(valor: any): number {
+		return Math.round((Number(valor) || 0) * 100) / 100;
 	}
 
 	selectTodosPendientes() {

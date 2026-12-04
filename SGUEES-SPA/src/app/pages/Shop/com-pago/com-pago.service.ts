@@ -196,6 +196,7 @@ export class ComPagoService {
 			},
 			{
 				itemType: 'group',
+				name: 'formaPago',
 				caption: 'Forma de pago',
 				colCount: 4,
 				colSpan: 1,

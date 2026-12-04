@@ -16,3 +16,40 @@
 	width: 100%;
 	min-width: 0;
 }
+
+::ng-deep .pago-pendientes-popup .dx-header-row > td.pago-abono-celda {
+	color: #1565c0 !important;
+	font-weight: 700;
+}
+
+::ng-deep .pago-pendientes-popup .dx-data-row > td.pago-abono-celda {
+	background-color: #e8f2fc !important;
+	box-shadow: inset 0 0 0 1px #1976d2;
+}
+
+::ng-deep .pago-pendientes-popup .pago-abono-valor {
+	display: block;
+	margin: 2px 4px;
+	padding: 2px 8px;
+	border: 1px solid #1976d2;
+	border-radius: 4px;
+	background: #ffffff;
+	color: #1f2937;
+	text-align: right;
+	cursor: text;
+}
+
+::ng-deep body.sguees-theme-dark .pago-pendientes-popup .dx-header-row > td.pago-abono-celda {
+	color: #90caf9 !important;
+}
+
+::ng-deep body.sguees-theme-dark .pago-pendientes-popup .dx-data-row > td.pago-abono-celda {
+	background-color: #1a3a5c !important;
+	box-shadow: inset 0 0 0 1px #64b5f6;
+}
+
+::ng-deep body.sguees-theme-dark .pago-pendientes-popup .pago-abono-valor {
+	border-color: #64b5f6;
+	background: #243140;
+	color: #e8eaed;
+}
