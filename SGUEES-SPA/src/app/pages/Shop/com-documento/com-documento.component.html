@@ -570,6 +570,105 @@
 							</dx-data-grid>
 						</div>
 					</dxi-item>
+					<dxi-item title="Pagos Relacionados" [name]="'tpPagos'" [visible]="tabPagosVisible()" icon="money">
+						<div class="dx-grid-deta">
+							<div class="conta-panel">
+								<div class="conta-alerta" *ngIf="mensajePagos">{{ mensajePagos }}</div>
+								<div class="conta-cabecera">
+									<div class="conta-principal">
+										<div class="conta-titulo">
+											<i class="dx-icon-money"></i>
+											<div>
+												<div class="conta-titulo-texto">Pagos relacionados</div>
+												<div class="conta-subtitulo">Pagos totales o parciales registrados en Pagos para este documento.</div>
+											</div>
+										</div>
+										<div class="conta-datos">
+											<div class="conta-dato">
+												<i class="dx-icon-doc"></i>
+												<div>
+													<span class="conta-dato-label">Total del documento</span>
+													<span class="conta-dato-valor">{{ formatoMonto(model.TOTAL_DOCUMENTO) }}</span>
+												</div>
+											</div>
+											<div class="conta-dato">
+												<i class="dx-icon-check"></i>
+												<div>
+													<span class="conta-dato-label">Pagado</span>
+													<span class="conta-dato-valor">{{ formatoMonto(getTotalPagado()) }}</span>
+												</div>
+											</div>
+											<div class="conta-dato">
+												<i class="dx-icon-edit"></i>
+												<div>
+													<span class="conta-dato-label">En digitación</span>
+													<span class="conta-dato-valor">{{ formatoMonto(getTotalPagoDigitado()) }}</span>
+												</div>
+											</div>
+											<div class="conta-dato">
+												<i class="dx-icon-money"></i>
+												<div>
+													<span class="conta-dato-label">Saldo</span>
+													<span class="conta-dato-valor">{{ formatoMonto(model.SALDO_DOCUMENTO) }}</span>
+												</div>
+											</div>
+											<div class="conta-dato">
+												<i class="dx-icon-detailslayout"></i>
+												<div>
+													<span class="conta-dato-label">Pagos</span>
+													<span class="conta-dato-valor">{{ pagos.length }}</span>
+												</div>
+											</div>
+										</div>
+									</div>
+									<div class="conta-cuadre" [ngClass]="claseSituacionPago()">
+										<div class="conta-cuadre-titulo">
+											<i class="dx-icon-info"></i>
+											Situación
+										</div>
+										<div class="pagos-situacion">{{ situacionPago() }}</div>
+									</div>
+								</div>
+								<div class="conta-alerta" *ngIf="pagos.length === 0 && !mensajePagos">Este documento aplicado todavía no tiene pagos relacionados.</div>
+							</div>
+							<dx-data-grid
+								[dataSource]="pagos"
+								[columnAutoWidth]="false"
+								[showBorders]="true"
+								[showColumnLines]="true"
+								[showRowLines]="true"
+								[rowAlternationEnabled]="true"
+								[hoverStateEnabled]="true"
+								[allowColumnResizing]="true"
+								[columnResizingMode]="'widget'"
+								[height]="360"
+								[width]="'100%'"
+								[keyExpr]="['ANIO_PERIODO', 'MES_PERIODO', 'CORR_PAGO', 'CORR_DETA']"
+							>
+								<dxo-load-panel [enabled]="false"></dxo-load-panel>
+								<dxo-search-panel [visible]="true"></dxo-search-panel>
+								<dxi-column name="NO_SOLICITUD_PAGO" caption="No. Solicitud Pago" [calculateCellValue]="numeroSolicitudPago" width="180"></dxi-column>
+								<dxi-column dataField="NOMBRE_ESTADO_PAGO" caption="Estado" width="110"></dxi-column>
+								<dxi-column dataField="FECHA_PAGO" caption="Fecha pago" dataType="date" format="dd/MM/yyyy" width="120"></dxi-column>
+                <dxi-column dataField="NOMBRE_CUENTA_BANCO" caption="Cuenta bancaria" width="220"></dxi-column>
+								<!-- <dxi-column dataField="FECHA_SOLICITUD" caption="Fecha solicitud" dataType="date" format="dd/MM/yyyy" width="130"></dxi-column> -->
+								<dxi-column dataField="FORMA_PAGO" caption="Forma de pago" width="180"></dxi-column>
+								<dxi-column dataField="NOMBRE_TIPO_DOC" caption="Tipo de pago" width="160"></dxi-column>
+								<dxi-column dataField="NOMBRE_BENEFICIARIO" caption="Beneficiario" width="220"></dxi-column>
+								<dxi-column dataField="NOMBRE_PARTIDA" caption="Concepto" width="260"></dxi-column>
+								<dxi-column dataField="CORR_DOCUMENTO_CHEQUE" caption="Doc. bancario" width="120"></dxi-column>
+								<!-- <dxi-column dataField="CORRELATIVO" caption="Archivo" width="120"></dxi-column> -->
+								<dxi-column dataField="MONTO_INICIAL" caption="Saldo inicial" dataType="number" [customizeText]="formatoMontoColumna" width="120"></dxi-column>
+								<dxi-column dataField="MONTO_PAGO" caption="Pagado al documento" dataType="number" [customizeText]="formatoMontoColumna" width="150"></dxi-column>
+								<dxi-column dataField="MONTO_FINAL" caption="Saldo final" dataType="number" [customizeText]="formatoMontoColumna" width="120"></dxi-column>
+								<dxi-column dataField="MONTO_PAGO_TOTAL" caption="Monto del pago" dataType="number" [customizeText]="formatoMontoColumna" width="140"></dxi-column>
+								<dxo-summary>
+									<dxi-total-item column="NO_SOLICITUD_PAGO" summaryType="count" valueFormat="#,##0" displayFormat="Cant: {0}"></dxi-total-item>
+									<dxi-total-item column="MONTO_PAGO" summaryType="sum" [customizeText]="formatoMontoColumna" displayFormat="{0}"></dxi-total-item>
+								</dxo-summary>
+							</dx-data-grid>
+						</div>
+					</dxi-item>
 	</dx-tab-panel>
 
 </div>

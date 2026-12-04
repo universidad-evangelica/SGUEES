@@ -235,6 +235,18 @@ namespace eadmindevprojectmanagement.Services
 			return CargarProvisionAsync(xWhere.CORR_EMPRESA, xWhere.ANIO_PERIODO, xWhere.MES_PERIODO, xWhere.CORR_DOCUMENTO);
 		}
 
+		public Task<CResult> GetPagosAsync(COM_DOCUMENTOParam xWhere)
+		{
+			var p = new List<CParameter>
+			{
+				new CParameter() { ParameterName = "CORR_EMPRESA", Value = xWhere.CORR_EMPRESA, DbType = System.Data.DbType.Int32 },
+				new CParameter() { ParameterName = "ANIO_PERIODO", Value = xWhere.ANIO_PERIODO, DbType = System.Data.DbType.Int32 },
+				new CParameter() { ParameterName = "MES_PERIODO", Value = xWhere.MES_PERIODO, DbType = System.Data.DbType.Int32 },
+				new CParameter() { ParameterName = "CORR_DOCUMENTO", Value = xWhere.CORR_DOCUMENTO, DbType = System.Data.DbType.Int32 },
+			};
+			return _repo.GetPagosPorDocumentoAsync(p);
+		}
+
 		public async Task<CResult> ProvisionarAsync(COM_DOCUMENTOTable Data, string vLOGIN_SISTEMA, string vESTACION)
 		{
 			var documento = await ObtenerDocumentoAsync(Data);

@@ -460,6 +460,10 @@ export class ComDocumentoService {
 		return this.repo.getProvision(this.documentoWhere(param));
 	}
 
+	getPagos(param: any): Observable<IResult> {
+		return this.repo.getPagos(this.documentoWhere(param));
+	}
+
 	provisionar(model: any): Observable<IResult> {
 		return this.repo.provisionar(model);
 	}

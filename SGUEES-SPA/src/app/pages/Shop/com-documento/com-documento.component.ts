@@ -101,6 +101,8 @@ export class ComDocumentoComponent extends CBaseComponent implements OnInit {
   mensajeProvision = '';
   nombrePartidaProvision = '';
   cantidadDocumentosProvision = 0;
+  pagos: any[] = [];
+  mensajePagos = '';
   mCUENTA_CONTABLE: any[] = [];
   mCORR_CENTRO_COSTO: any[] = [];
   cuentaLookupColumns = [
@@ -472,6 +474,7 @@ export class ComDocumentoComponent extends CBaseComponent implements OnInit {
     this.consultarCOM_DOCUMENTO_DETA_DOC();
     this.consultarCOM_DOCUMENTO_CR();
     this.limpiarProvision();
+    this.limpiarPagos();
     this.refrescarBotones();
     this.btnDocumentosElectronicos = 'Doc. Electrónicos';
   }
@@ -483,6 +486,7 @@ export class ComDocumentoComponent extends CBaseComponent implements OnInit {
     this.consultarCOM_DOCUMENTO_DETA_DOC();
     this.consultarCOM_DOCUMENTO_CR();
     this.consultarProvision();
+    this.consultarPagos();
     this.refrescarBotones();
     if (this.model.ESTADO_DOCUMENTO != 'DI' && this.model.ESTADO_DOCUMENTO != 'SO') {
 			setTimeout(() => {
@@ -501,6 +505,7 @@ export class ComDocumentoComponent extends CBaseComponent implements OnInit {
     this.consultarCOM_DOCUMENTO_DETA_DOC();
     this.consultarCOM_DOCUMENTO_CR();
     this.consultarProvision();
+    this.consultarPagos();
     this.refrescarBotones();
     if (this.model.ESTADO_DOCUMENTO != 'DI' && this.model.ESTADO_DOCUMENTO != 'SO') {
 			setTimeout(() => {
@@ -1137,6 +1142,7 @@ export class ComDocumentoComponent extends CBaseComponent implements OnInit {
     if (this.model.ESTADO_DOCUMENTO != 'DI' && this.model.ESTADO_DOCUMENTO != 'SO') {
       setTimeout(() => this.bloquear());
     }
+    this.consultarPagos();
   }
 
   private documentoTieneProvision(): boolean {
@@ -1170,6 +1176,97 @@ export class ComDocumentoComponent extends CBaseComponent implements OnInit {
 
   tabContabilidadVisible(): boolean {
     return this.model?.ESTADO_DOCUMENTO === 'AP' || !!this.provision;
+  }
+
+  tabPagosVisible(): boolean {
+    return this.model?.ESTADO_DOCUMENTO === 'AP';
+  }
+
+  limpiarPagos(): void {
+    this.pagos = [];
+    this.mensajePagos = '';
+  }
+
+  consultarPagos(): void {
+    if (this.model?.ESTADO_DOCUMENTO !== 'AP' || !this.model?.CORR_DOCUMENTO) {
+      this.limpiarPagos();
+      return;
+    }
+    this.service
+      .getPagos(this.model)
+      .pipe(take(1))
+      .subscribe({
+        next: (response: any) => {
+          if (response.Result) {
+            this.pagos = response.Data || [];
+            this.mensajePagos = '';
+          } else {
+            this.pagos = [];
+            this.mensajePagos = response.ErrorMessage;
+          }
+        },
+        error: (error: any) => {
+          this.pagos = [];
+          this.mensajePagos = this.mensajeError(error);
+          this.notifyFx(this.mensajePagos, NotifyType.Error);
+        },
+      });
+  }
+
+  getTotalPagado(): number {
+    return this.sumarPagos('AP');
+  }
+
+  getTotalPagoDigitado(): number {
+    return this.sumarPagos('DI');
+  }
+
+  situacionPago(): string {
+    const saldo = Math.round(Number(this.model?.SALDO_DOCUMENTO || 0) * 100) / 100;
+    const pagado = this.getTotalPagado();
+    if (pagado > 0 && saldo <= 0) {
+      return 'Pagado';
+    }
+    if (pagado > 0) {
+      return 'Pago parcial';
+    }
+    if (this.getTotalPagoDigitado() > 0) {
+      return 'Pago en digitación';
+    }
+    return 'Sin pagos';
+  }
+
+  formatoMonto(valor: number): string {
+    return Number(valor || 0).toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  }
+
+  formatoMontoColumna = (celda: { value: number }): string => this.formatoMonto(celda?.value);
+
+  numeroSolicitudPago = (fila: any): string =>
+    `${fila?.ANIO_PERIODO ?? ''} - ${fila?.MES_PERIODO ?? ''} - ${fila?.CORR_PAGO ?? ''}`;
+
+  claseSituacionPago(): string {
+    const situacion = this.situacionPago();
+    if (situacion === 'Pagado') {
+      return 'pagos-situacion-ok';
+    }
+    if (situacion === 'Pago parcial') {
+      return 'pagos-situacion-parcial';
+    }
+    if (situacion === 'Pago en digitación') {
+      return 'pagos-situacion-digitado';
+    }
+    return 'pagos-situacion-vacio';
+  }
+
+  private sumarPagos(estado: string): number {
+    const total = (this.pagos || [])
+      .filter((pago) => pago?.ESTADO_PAGO === estado)
+      .reduce((suma, pago) => suma + (Number(pago?.MONTO_PAGO) || 0), 0);
+    return Math.round(total * 100) / 100;
   }
 
   limpiarProvision(): void {

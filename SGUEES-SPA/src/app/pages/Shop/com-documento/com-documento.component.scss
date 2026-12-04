@@ -183,6 +183,60 @@
   gap: 10px;
 }
 
+.pagos-situacion {
+  padding: 0 14px 8px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+:host ::ng-deep .conta-cuadre.pagos-situacion-ok {
+  color: #146c2e;
+  background: color-mix(in srgb, var(--success-color, #22c55e) 14%, var(--card-background, #fff));
+  border: 1px solid color-mix(in srgb, var(--success-color, #22c55e) 45%, transparent);
+}
+
+:host ::ng-deep .conta-cuadre.pagos-situacion-parcial {
+  color: #0f4c81;
+  background: #deecf9;
+  border: 1px solid #0f4c81;
+}
+
+:host ::ng-deep .conta-cuadre.pagos-situacion-digitado {
+  color: #8a5a00;
+  background: color-mix(in srgb, #f5c451 22%, var(--card-background, #fff));
+  border: 1px solid color-mix(in srgb, #f5c451 55%, transparent);
+}
+
+:host ::ng-deep .conta-cuadre.pagos-situacion-vacio {
+  color: var(--base-text-color, #242424);
+  background: color-mix(in srgb, var(--base-text-color, #242424) 6%, var(--card-background, #fff));
+  border: 1px solid color-mix(in srgb, var(--base-text-color, #242424) 18%, transparent);
+}
+
+:host-context(body.sguees-theme-dark) ::ng-deep .conta-cuadre.pagos-situacion-ok {
+  color: #7ddea0;
+  background: rgba(46, 160, 67, 0.16);
+  border-color: rgba(46, 160, 67, 0.7);
+}
+
+:host-context(body.sguees-theme-dark) ::ng-deep .conta-cuadre.pagos-situacion-parcial {
+  color: #9ecbff;
+  background: rgba(15, 76, 129, 0.35);
+  border-color: #6aabff;
+}
+
+:host-context(body.sguees-theme-dark) ::ng-deep .conta-cuadre.pagos-situacion-digitado {
+  color: #ffd58a;
+  background: rgba(245, 196, 81, 0.16);
+  border-color: rgba(245, 196, 81, 0.7);
+}
+
+:host-context(body.sguees-theme-dark) ::ng-deep .conta-cuadre.pagos-situacion-vacio {
+  color: var(--base-text-color, #e8eaed);
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
 :host ::ng-deep .dx-button.conta-btn-guardar.dx-button-mode-contained {
   background-color: #2e7d32;
   border-color: #2e7d32;

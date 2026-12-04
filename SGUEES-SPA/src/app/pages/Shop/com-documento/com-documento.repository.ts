@@ -71,6 +71,10 @@ export class ComDocumentoRepository {
 		return this.objData.Get(this.xController, 'GetProvision', xWhere, environment.UrlCOMPRASAPI);
 	}
 
+	getPagos(xWhere: IParam[]): Observable<IResult> {
+		return this.objData.Get(this.xController, 'GetPagos', xWhere, environment.UrlCOMPRASAPI);
+	}
+
 	provisionar(model: any): Observable<IResult> {
 		return this.objData.Put(model, this.xController, 'Provisionar', [], environment.UrlCOMPRASAPI);
 	}

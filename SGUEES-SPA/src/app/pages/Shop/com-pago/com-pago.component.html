@@ -174,6 +174,19 @@
 							></dxo-editing>
 							<dxo-search-panel [visible]="true"></dxo-search-panel>
 							<dxo-paging [enabled]="false"></dxo-paging>
+							<dxi-column
+								type="buttons"
+								name="btnAcciones"
+								caption=""
+								[width]="70"
+								[minWidth]="70"
+								[fixed]="true"
+								fixedPosition="left"
+								alignment="center"
+								[allowResizing]="false"
+							>
+								<dxi-button name="delete" hint="Eliminar"></dxi-button>
+							</dxi-column>
 							<dxi-column dataField="NUMERO_DOCUMENTO" caption="No. Documento" [minWidth]="140" [allowEditing]="false"></dxi-column>
 							<dxi-column dataField="NOMBRE_TIPO_DOC" caption="Tipo Doc." [minWidth]="120" [allowEditing]="false"></dxi-column>
 							<dxi-column dataField="FECHA_DOCUMENTO" caption="Fecha Doc." dataType="date" [minWidth]="120" [allowEditing]="false"></dxi-column>
