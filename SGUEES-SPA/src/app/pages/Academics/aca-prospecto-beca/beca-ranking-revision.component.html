@@ -1,0 +1,52 @@
+<p *ngIf="error" role="alert" class="error">{{error}}</p><p *ngIf="mensaje" role="status">{{mensaje}}</p>
+<div class="acciones"><dx-button text="Actualizar evaluación" icon="refresh" [disabled]="cargando || contextoCargando || !!datos" (onClick)="actualizar()"></dx-button></div>
+<ng-container *ngIf="filas[0] as resumen">
+ <section *ngIf="!cargando && !error" class="aviso-cumplimiento" [class.aviso-cumple]="estadoCumplimiento === 'cumple'" [class.aviso-no-cumple]="estadoCumplimiento === 'no-cumple'" role="status" aria-live="polite" aria-atomic="true">
+  <span class="aviso-icono" aria-hidden="true">{{estadoCumplimiento === 'cumple' ? '✓' : estadoCumplimiento === 'no-cumple' ? '✕' : '!'}}</span>
+  <div>
+   <strong>{{estadoCumplimiento === 'cumple' ? 'Sí cumple' : estadoCumplimiento === 'no-cumple' ? 'No cumple' : 'Verificación pendiente'}}</strong>
+   <p>{{estadoCumplimiento === 'cumple' ? 'Esta solicitud cumple con todos los requisitos verificados.' : estadoCumplimiento === 'no-cumple' ? 'Esta solicitud no cumple con todos los requisitos.' : 'Hay respuestas o requisitos pendientes de completar o verificar.'}}</p>
+   <small>El resultado de la verificación no otorga ni rechaza automáticamente la beca.</small>
+  </div>
+ </section>
+ <div class="resumen"><span>Puntaje parcial: <strong>{{resumen.PUNTAJE_PARCIAL | number:'1.2-2'}}</strong></span><span>Puntaje final: <strong>{{resumen.PUNTAJE_FINAL === null ? 'Pendiente' : (resumen.PUNTAJE_FINAL | number:'1.2-2')}}</strong></span><span>Requisitos: {{resumen.ESTADO_REQUISITOS}}</span></div>
+ <p>Revise las respuestas y documentos antes de decidir. Esta revisión no otorga ni rechaza la beca. Los criterios sin respuesta no se completan mediante una revisión. Si el criterio exige verificar un requisito académico, registre primero ese requisito.</p>
+</ng-container>
+<ng-template #editorRevision>
+ <ng-container *ngIf="datos as d">
+ <p>Estado actual: {{seleccion?.ESTADO}} · Máximo: {{seleccion?.MAXIMO}}</p>
+ <section aria-label="Pregunta y documento de esta confirmación">
+  <p *ngIf="contextoCargando">Consultando respuestas y documentos de esta solicitud…</p>
+  <ng-container *ngIf="!contextoCargando">
+   <article class="confirmacion" *ngFor="let c of confirmaciones;let i=index;trackBy:trackConfirmacion" [attr.aria-label]="c.PREGUNTA">
+    <ng-container *ngIf="confirmaciones.length > 1">
+     <h4>{{i+1}}. {{c.PREGUNTA}}</h4>
+     <label>Respuesta del estudiante</label>
+     <p class="respuesta"><strong>{{c.respuestas.join(', ') || 'Sin responder'}}</strong></p>
+    </ng-container>
+    <div class="documento">
+     <label>Documento de respaldo</label>
+     <ng-container *ngIf="c.DOCUMENTO_VINCULADO;else sinDocumentoVinculado">
+      <p>{{c.PREGUNTA_DOCUMENTO || 'El documento asociado no está incluido en este cuestionario.'}}</p>
+      <ng-container *ngIf="c.DOCUMENTO_SOLICITADO">
+       <p *ngIf="!c.documentos.length"><strong>Documento pendiente de cargar.</strong></p>
+       <div *ngFor="let a of c.documentos;trackBy:trackDocumento">
+        <p>{{a.ARCHIVO_NOMBRE}}</p>
+        <div class="acciones"><dx-button text="Abrir documento" icon="export" (onClick)="abrirDocumento(a)"></dx-button></div>
+       </div>
+      </ng-container>
+      <p *ngIf="c.CORR_PREGUNTA_DOCUMENTO && !c.DOCUMENTO_SOLICITADO">Este documento no se solicita para las respuestas de esta solicitud.</p>
+     </ng-container>
+     <ng-template #sinDocumentoVinculado><p>Esta pregunta no tiene un documento de respaldo asociado.</p></ng-template>
+    </div>
+   </article>
+   <p class="sin-vinculo" *ngIf="!confirmaciones.length">Este requisito no tiene una pregunta ni un documento vinculados en el cuestionario de esta solicitud. Falta configurar su respaldo; no se muestran preguntas o archivos de otras confirmaciones.</p>
+  </ng-container>
+ </section>
+ <label>Resultado de la revisión</label><dx-select-box [dataSource]="decisiones" valueExpr="id" displayExpr="text" [(value)]="d.CUMPLE" [disabled]="cargando" placeholder="Seleccione una decisión"></dx-select-box>
+ <ng-container *ngIf="seleccion?.TIPO === 'CRITERIO' && d.CUMPLE === true"><label>Puntos aprobados (máximo {{seleccion?.MAXIMO}})</label><dx-number-box [(value)]="d.PUNTOS" [min]="0" [max]="seleccion!.MAXIMO" [disabled]="cargando" format="#0.##"></dx-number-box><p *ngIf="seleccion?.PUNTOS !== null">Si no cambia los puntos, se conserva el valor calculado: {{seleccion?.PUNTOS}}.</p></ng-container>
+ <label>Justificación obligatoria</label><dx-text-area [(value)]="d.OBSERVACION" [maxLength]="1000" [height]="100" [disabled]="cargando"></dx-text-area>
+ <div class="acciones"><dx-button text="Guardar revisión" type="default" icon="save" [disabled]="cargando" (onClick)="guardar()"></dx-button><dx-button text="Cancelar" [disabled]="cargando" (onClick)="cancelar()"></dx-button></div>
+ </ng-container>
+</ng-template>
+<ng-container *ngIf="cuestionario" [ngTemplateOutlet]="cuestionario" [ngTemplateOutletContext]="{revision:this,editor:editorRevision}"></ng-container>
