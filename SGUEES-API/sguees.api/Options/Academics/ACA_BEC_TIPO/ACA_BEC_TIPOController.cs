@@ -146,6 +146,13 @@ namespace SGUEES.Controllers
             var result=await _service.GuardarCuestionarioAsync(operacion,data,GetUsuario(),ClientInfoHelper.GetClientStation(HttpContext));
             return result.ErrorCode==0?Ok(result):BadRequest(result);
         }
+        [HttpGet("RankingPerfil")][Authorize(Policy="/aca-bec-tipo|R")]
+        public Task<CResult> RankingPerfil([FromQuery]int CORR_BECA,[FromQuery]int CORR_FORMULARIO_VERSION)=>_service.RankingPerfilAsync(GetCorrEmpresa(),CORR_BECA,CORR_FORMULARIO_VERSION);
+        [HttpPost("GuardarRankingPerfil")][Authorize(Policy="/aca-bec-tipo|U")]
+        public async Task<IActionResult> GuardarRankingPerfil(BecaRankingPerfil data) {
+            var r=await _service.GuardarRankingPerfilAsync(GetCorrEmpresa(),data,GetUsuario(),ClientInfoHelper.GetClientStation(HttpContext));
+            return r.Result?Ok(r):BadRequest(r);
+        }
         private int GetCorrEmpresa()
         {
             var claim = User.Claims.FirstOrDefault(e => e.Type == "CORR_EMPRESA");

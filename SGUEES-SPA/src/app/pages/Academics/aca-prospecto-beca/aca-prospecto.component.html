@@ -19,7 +19,7 @@
     </app-barra-data-mtto>
 
     <div *ngIf="!isBrowse()" class="aca-beca-shell">
-      <dx-tab-panel [animationEnabled]="false" [swipeEnabled]="false" [deferRendering]="false">
+      <dx-tab-panel [animationEnabled]="false" [swipeEnabled]="false" [deferRendering]="false" [(selectedIndex)]="pestanaPrincipal" (onSelectionChanging)="protegerRevision($event)">
        <dxi-item title="Solicitud" icon="user">
         <div class="aca-beca-cabecera">
         <section class="sguees-section-card">
@@ -64,6 +64,7 @@
         </div>
         <dx-tab-panel
             class="aca-beca-tabs"
+            (onSelectionChanging)="protegerRevision($event)"
             [selectedIndex]="pestanaDetalle"
             (onSelectionChanged)="onPestanaDetalleChanged($event)"
             [deferRendering]="false"
@@ -72,6 +73,7 @@
         >
             <dxi-item title="Cuestionario" icon="bulletlist">
                 <div class="aca-beca-tab">
+                    <ng-template #cuestionarioConRevision let-revision="revision" let-editor="editor">
                     <div class="aca-beca-secciones" *ngIf="seccionesCuestionario.length; else sinRespuestas">
                         <article class="aca-beca-seccion" *ngFor="let seccion of seccionesCuestionario">
                             <header class="aca-beca-seccion-head">
@@ -115,12 +117,41 @@
                                 <span class="aca-beca-acciones">
                                     <span class="aca-beca-chip" [class.aca-beca-chip-cero]="pregunta.puntaje === 0">{{ pregunta.puntaje | number:'1.2-2' }}</span>
                                 </span>
+                                <div class="aca-beca-revisiones" *ngIf="revision.revisionesPregunta(pregunta.corrPregunta).length">
+                                    <article class="aca-beca-revision" *ngFor="let fila of revision.revisionesPregunta(pregunta.corrPregunta);trackBy:revision.trackRevision">
+                                        <ng-container *ngTemplateOutlet="revisionPregunta;context:{$implicit:fila,revision:revision,editor:editor}"></ng-container>
+                                    </article>
+                                </div>
                             </div>
                         </article>
                     </div>
                     <ng-template #sinRespuestas>
                         <p class="aca-beca-vacio">No se encontraron preguntas para la versión de formulario vinculada a esta solicitud.</p>
                     </ng-template>
+
+                    <article class="aca-beca-seccion" *ngIf="revision.sinPregunta.length">
+                        <header class="aca-beca-seccion-head"><span>Requisitos y otras confirmaciones</span></header>
+                        <div class="aca-beca-requisito" *ngFor="let fila of revision.sinPregunta;trackBy:revision.trackRevision">
+                            <p class="aca-beca-pregunta-texto">{{fila.NOMBRE}}</p>
+                            <ng-container *ngTemplateOutlet="revisionPregunta;context:{$implicit:fila,revision:revision,editor:editor}"></ng-container>
+                        </div>
+                    </article>
+                    </ng-template>
+                    <ng-template #revisionPregunta let-fila let-revision="revision" let-editor="editor">
+                        <div class="aca-beca-revision-resumen">
+                            <span>{{fila.TIPO === 'REQUISITO' ? fila.NOMBRE : 'Evaluación del criterio'}}</span>
+                            <strong>{{fila.ESTADO}}</strong>
+                            <span *ngIf="fila.TIPO === 'CRITERIO'">{{fila.PUNTOS === null ? 'Puntaje pendiente' : (fila.PUNTOS | number:'1.2-2') + ' puntos'}} · Máximo {{fila.MAXIMO}}</span>
+                        </div>
+                        <p class="aca-beca-subtitle" *ngIf="fila.OBSERVACION">Última revisión: {{fila.OBSERVACION}} · {{fila.USUARIO}} {{fila.FECHA | date:'dd/MM/yyyy HH:mm'}}</p>
+                        <div class="aca-beca-head-acciones" *ngIf="revision.puedeEditar && fila.REVISABLE && revision.seleccion?.CLAVE !== fila.CLAVE">
+                            <dx-button text="Revisar respuesta y documento" icon="edit" [disabled]="revision.cargando || revision.bloqueado || revision.contextoCargando || !!revision.datos" (onClick)="revision.revisar(fila)"></dx-button>
+                        </div>
+                        <div class="aca-beca-editor-revision" *ngIf="revision.datos && revision.seleccion?.CLAVE === fila.CLAVE">
+                            <ng-container *ngTemplateOutlet="editor"></ng-container>
+                        </div>
+                    </ng-template>
+                    <app-beca-ranking-revision [cuestionario]="cuestionarioConRevision" [solicitud]="model.CORR_PROSPECTO_BECA" [respuestas]="respuestas" [archivos]="archivos" [contextoCargando]="loadingVisible" (abrirArchivo)="abrirArchivo($event)" (actualizarContexto)="actualizarContextoRevision()" [puedeEditar]="permiteEdit" [bloqueado]="modoEdicion || resolviendoFlujo || guardandoEdicion" (pendiente)="rankingEditando=$event" (actualizado)="rankingActualizado($event)"></app-beca-ranking-revision>
                 </div>
             </dxi-item>
             <dxi-item title="Archivos" icon="attach">
@@ -154,7 +185,8 @@
                     </ng-template>
                 </div>
             </dxi-item>
-        </dx-tab-panel>
+
+</dx-tab-panel>
        </dxi-item>
        <dxi-item title="Bitácora flujo" icon="event">
          <app-data-grid-mtto [isBrowse]="true" [models]="bitacoraFlujo" [columns]="columnasBitacoraFlujo" [keyExpr]="'CORR_BITACORA'"
@@ -164,7 +196,8 @@
          <app-data-grid-mtto [isBrowse]="true" [models]="bitacoraEdicion" [columns]="columnasBitacoraEdicion" [keyExpr]="'CORR_BITACORA_BECA'"
            [showAdd]="false" [showRefresh]="false" [showExport]="false" [permiteEditar]="sinEdicion" [permiteDele]="false" [wordWrapEnabled]="true"></app-data-grid-mtto>
        </dxi-item>
-      </dx-tab-panel>
+
+</dx-tab-panel>
     </div>
 
     <dx-popup [(visible)]="popupResolucion" [title]="accionResolucion === 'Otorgar' ? 'Otorgar beca' : 'No otorgar beca'" [width]="560" [maxWidth]="'94vw'" [height]="'auto'"

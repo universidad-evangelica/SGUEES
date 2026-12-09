@@ -11,6 +11,8 @@ namespace SGUEES.Services
         Task<CResult> CreateAsync(ACA_BEC_TIPOTable Data, string vLOGIN_SISTEMA, string vESTACION);
         Task<CResult> UpdateAsync(ACA_BEC_TIPOTable Data, string vLOGIN_SISTEMA, string vESTACION);
         Task<CResult> DeleteAsync(ACA_BEC_TIPOTable Data, string vLOGIN_SISTEMA, string vESTACION);
+        Task<CResult> RankingPerfilAsync(int empresa,int beca,int version);
+        Task<CResult> GuardarRankingPerfilAsync(int empresa,BecaRankingPerfil data,string usuario,string estacion);
         Task<CResult> CuestionariosAsync(int empresa);
         Task<CResult> PlantillasFormularioAsync(int empresa);
         Task<CResult> ContenidoCuestionarioAsync(int empresa,int beca,int version);

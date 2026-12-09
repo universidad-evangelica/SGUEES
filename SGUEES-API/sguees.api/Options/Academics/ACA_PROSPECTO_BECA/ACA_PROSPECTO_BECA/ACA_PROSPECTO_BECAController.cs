@@ -102,6 +102,13 @@ namespace sguees.Controllers
             return result.Result ? Ok(result) : BadRequest(result);
         }
 
+        [HttpGet("RankingRevision")][Authorize(Policy="/aca-prospecto-beca|R")]
+        public Task<CResult> RankingRevision([FromQuery]int CORR_PROSPECTO_BECA)=>_service.RankingRevisionAsync(Empresa(),CORR_PROSPECTO_BECA,Usuario());
+        [HttpPost("RevisarRanking")][Authorize(Policy="/aca-prospecto-beca|U")]
+        public async Task<IActionResult> RevisarRanking(BecaRankingRevisionCambio data) {
+            var r=await _service.RevisarRankingAsync(Empresa(),data,Usuario(),ClientInfoHelper.GetClientStation(HttpContext));
+            return r.Result?Ok(r):BadRequest(r);
+        }
         private string Usuario()
         {
             return User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;

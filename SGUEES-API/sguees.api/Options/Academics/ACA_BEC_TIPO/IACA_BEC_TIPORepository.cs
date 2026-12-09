@@ -7,6 +7,8 @@ namespace SGUEES.Repositories
 {
     public interface IACA_BEC_TIPORepository : IRepository<ACA_BEC_TIPOTable>
     {
+        Task<CResult> RankingPerfilAsync(int empresa,int beca,int version);
+        Task<CResult> GuardarRankingPerfilAsync(int empresa,BecaRankingPerfil data,string usuario,string estacion);
         Task<CResult> CuestionariosAsync(int empresa);
         Task<CResult> PlantillasFormularioAsync(int empresa);
         Task<CResult> ContenidoCuestionarioAsync(int empresa,int beca,int version);
