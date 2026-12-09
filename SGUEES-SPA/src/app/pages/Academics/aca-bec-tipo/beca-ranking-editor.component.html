@@ -1,0 +1,40 @@
+<p class="ayuda">Edite los rangos, puntos y tratamientos del ranking. Las preguntas, condiciones de aplicación y tipos de cálculo conservan su estructura. Los cambios solo se permiten en borradores sin solicitudes.</p>
+<p *ngIf="error" role="alert" class="error">{{error}}</p><p *ngIf="mensaje" role="status">{{mensaje}}</p>
+<div class="acciones">
+ <dx-button text="Editar reglas" icon="edit" *ngIf="!editando && puedeEditar && perfil?.EDITABLE" [disabled]="cargando" (onClick)="editar()"></dx-button>
+ <dx-button text="Guardar reglas" icon="save" type="default" *ngIf="editando" [disabled]="cargando" (onClick)="guardar()"></dx-button>
+ <dx-button text="Cancelar" *ngIf="editando" [disabled]="cargando" (onClick)="cancelar()"></dx-button>
+ <dx-button text="Actualizar" icon="refresh" *ngIf="!editando" [disabled]="cargando" (onClick)="consultar()"></dx-button>
+</div>
+<ng-container *ngIf="perfil as p">
+ <p *ngIf="!p.EDITABLE">Solo consulta: para modificar una versión publicada o con solicitudes, cree una nueva versión.</p>
+ <fieldset><legend>Distribución por sección · {{total | number:'1.0-2'}} de 100 puntos</legend><div class="campos">
+  <div *ngFor="let g of p.CONFIGURACION.grupos"><label>{{seccion(g.seccion)}}</label><dx-number-box [(value)]="g.maximo" [min]="0" [max]="100" [disabled]="bloqueado" format="#0.##"></dx-number-box></div>
+ </div></fieldset>
+ <label>Criterio de evaluación</label><dx-select-box [dataSource]="p.CONFIGURACION.criterios" valueExpr="codigo" [displayExpr]="titulo" [(value)]="criterioId" [searchEnabled]="true" [disabled]="cargando"></dx-select-box>
+ <ng-container *ngIf="criterio as c">
+ <div class="campos"><div><label>Máximo del criterio</label><dx-number-box [(value)]="c.maximo" [min]="0" [max]="100" [disabled]="bloqueado" format="#0.##"></dx-number-box></div>
+ <div><label>Sección</label>{{c.grupo}}<br><label>Cálculo</label>{{c.modo === 'ANUAL' ? 'Promedio de puntos anuales × '+c.escala : c.modo}}</div></div>
+ <p *ngFor="let condicion of c.condiciones">Aplica cuando {{pregunta(condicion.codigo)}}: <span *ngFor="let id of condicion.opciones;let ultimo=last">{{opcion(id)}}{{ultimo?'':' o '}}</span>.</p>
+ <p *ngIf="c.validar_requisito">Requiere verificación del requisito académico por el analista.</p>
+ <ng-container *ngIf="['NUMERO','PROMEDIO','ANUAL'].includes(c.modo)">
+ <div class="acciones"><dx-button text="Agregar rango" icon="add" *ngIf="editando" [disabled]="cargando" (onClick)="agregarRango()"></dx-button></div>
+ <div class="tabla"><table><thead><tr><th>Mínimo</th><th>Incluir mínimo</th><th>Máximo</th><th>Incluir máximo</th><th>Puntos</th><th>Tratamiento</th><th *ngIf="editando">Acción</th></tr></thead>
+ <tbody><tr *ngFor="let b of c.bandas;let i=index">
+ <td><dx-number-box [(value)]="b.minimo" [min]="0" [disabled]="bloqueado"></dx-number-box></td>
+ <td><dx-check-box [value]="b.incluye_min === 1" (onValueChanged)="b.incluye_min=$event.value?1:0" [disabled]="bloqueado"></dx-check-box></td>
+ <td><dx-number-box [(value)]="b.maximo" [min]="0" [disabled]="bloqueado"></dx-number-box></td>
+ <td><dx-check-box [value]="b.incluye_max === 1" (onValueChanged)="b.incluye_max=$event.value?1:0" [disabled]="bloqueado"></dx-check-box></td>
+ <td><dx-number-box [(value)]="b.puntos" [min]="0" [max]="c.maximo" [disabled]="bloqueado" format="#0.##"></dx-number-box></td>
+ <td><dx-select-box [dataSource]="tratamientos" valueExpr="id" displayExpr="text" [value]="b.estado || 'CALCULADO'" (onValueChanged)="b.estado=$event.value" [disabled]="bloqueado"></dx-select-box></td>
+ <td *ngIf="editando"><dx-button text="Quitar" icon="remove" [disabled]="cargando" (onClick)="quitarRango(i)"></dx-button></td>
+ </tr></tbody></table></div>
+ </ng-container>
+ <div class="tabla" *ngIf="c.opciones.length"><table><thead><tr><th>Respuesta</th><th>Puntos</th><th>Tratamiento</th><th>Puntos pendientes</th></tr></thead><tbody><tr *ngFor="let o of c.opciones">
+ <td>{{opcion(o.id)}}</td><td><dx-number-box [(value)]="o.puntos" [min]="0" [max]="c.maximo" [disabled]="bloqueado || c.modo === 'CONTROL'" format="#0.##"></dx-number-box></td>
+ <td><dx-select-box [dataSource]="tratamientos" valueExpr="id" displayExpr="text" [(value)]="o.estado" [disabled]="bloqueado"></dx-select-box></td>
+ <td><dx-check-box [value]="o.pendiente === 1" (onValueChanged)="o.pendiente=$event.value?1:0" [disabled]="bloqueado"></dx-check-box></td>
+ </tr></tbody></table></div>
+ <p *ngIf="c.modo === 'PENDIENTE'">Este criterio queda pendiente de revisión manual. No asigna puntos automáticamente.</p>
+ </ng-container>
+</ng-container>
