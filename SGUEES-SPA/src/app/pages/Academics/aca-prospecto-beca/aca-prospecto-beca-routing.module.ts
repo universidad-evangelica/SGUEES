@@ -1,3 +1,4 @@
+import { BecaRankingRevisionComponent } from './beca-ranking-revision.component';
 import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 import { CommonModule } from '@angular/common';
@@ -22,6 +23,7 @@ const routes: Routes = [{ path: '', component: AcaProspectoComponent }];
 
 @NgModule({
     imports: [
+        BecaRankingRevisionComponent,
         RouterModule.forChild(routes),
         CommonModule,
         DxFormModule,

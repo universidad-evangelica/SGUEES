@@ -1,3 +1,4 @@
+import { BecaRankingEditorComponent } from './beca-ranking-editor.component';
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, OnChanges, Output } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
@@ -21,15 +22,15 @@ import { AppInfoService } from 'src/app/shared/services/app-info.service';
 import { NotifyType } from 'src/app/shared/models/NotifyType';
 import { UpdateType } from 'src/app/shared/models/UpdateType.enum';
 import { AcaBecTipoService } from './aca-bec-tipo.service';
-import { BecaCuestionarioContenido, BecaCuestionarioCambio, BecaElemento, BecaEditorAccion, BecaSeccion, BecaPregunta, BecaOpcion, BecaPuntaje, BecaDependencia, TipoRespuestaBeca } from './models/beca-formulario';
+import { BecaCuestionarioContenido, BecaCuestionarioCambio, BecaElemento, BecaEditorAccion, BecaSeccion, BecaPregunta, BecaOpcion, BecaPuntaje, BecaDependencia, BecaRankingRegla, TipoRespuestaBeca } from './models/beca-formulario';
 
 type Item = NonNullable<DxFormComponent['items']>[number];
-type Fila = BecaSeccion | BecaPregunta | BecaOpcion | BecaPuntaje | BecaDependencia;
+type Fila = BecaSeccion | BecaPregunta | BecaOpcion | BecaPuntaje | BecaDependencia | BecaRankingRegla;
 type VistaValor = string | number | boolean | Date | number[] | null;
 
 @Component({
   selector: 'app-beca-cuestionario', standalone: true,
-  imports: [CommonModule, DxButtonModule, DxFormModule, DxTabsModule, DxSelectBoxModule, DxTextBoxModule, DxTextAreaModule,
+  imports: [BecaRankingEditorComponent, CommonModule, DxButtonModule, DxFormModule, DxTabsModule, DxSelectBoxModule, DxTextBoxModule, DxTextAreaModule,
     DxNumberBoxModule, DxDateBoxModule, DxCheckBoxModule, DxTagBoxModule, DxLoadPanelModule, DataGridMttoModule,BarraDataMttoModule],
   templateUrl: './beca-cuestionario.component.html',
   styles: [`.acciones {display:flex;flex-wrap:wrap;gap:12px;margin:16px 0;} .contexto {display:grid;grid-template-columns:1fr 1fr;gap:16px;}
@@ -43,6 +44,7 @@ export class BecaCuestionarioComponent extends CBaseComponent implements OnChang
   @Output() volver = new EventEmitter<void>();
   @Output() pendiente = new EventEmitter<boolean>();
   @Output() actualizado = new EventEmitter<void>();
+  rankingEditando=false;
   contenido?: BecaCuestionarioContenido;
   seccionId = 0;
   preguntaId = 0;
@@ -73,6 +75,8 @@ export class BecaCuestionarioComponent extends CBaseComponent implements OnChang
 
   constructor(public override appInfoService: AppInfoService, public override router: ActivatedRoute, private service:AcaBecTipoService) { super(appInfoService, router); this.getPermisos(appInfoService.getPermiso('/aca-bec-tipo') ?? ''); }
   ngOnChanges():void { if(this.corrBeca>0&&this.versionId>0&&!this.edicion)this.consultar(); }
+  get rankingVersionado():boolean { return this.contenido?.VERSION.MOTOR_EVALUACION==='RANKING_2027_V1'; }
+  get edicionReglasBloqueada():boolean { return this.soloLectura || this.rankingVersionado; }
   get soloLectura():boolean { return this.contenido?.VERSION.ESTADO_VERSION!=='BORRADOR'; }
   get preguntaActual():BecaPregunta|undefined { return this.contenido?.PREGUNTAS.find(p=>p.CORR_PREGUNTA_BECA===this.preguntaId); }
   get usaOpciones():boolean { return !!this.preguntaActual && ['OPCION_UNICA','OPCION_MULTIPLE','SI_NO'].includes(this.preguntaActual.TIPO_RESPUESTA); }
@@ -81,7 +85,7 @@ export class BecaCuestionarioComponent extends CBaseComponent implements OnChang
   get porcentajePreguntas():number { return this.preguntas.reduce((suma,p)=>suma+Number(p.PORCENTAJE_PREGUNTA ?? 0),0); }
 
   consultar():void {
-    if(this.edicion||this.versionId<=0)return;
+    if(this.edicion||this.rankingEditando||this.versionId<=0)return;
     const version=this.versionId,beca=this.corrBeca;
     this.loadingVisible=true;
     this.service.contenidoCuestionario(beca,version).pipe(take(1),finalize(()=>{if(version===this.versionId&&beca===this.corrBeca)this.loadingVisible=false;})).subscribe({
@@ -100,10 +104,13 @@ export class BecaCuestionarioComponent extends CBaseComponent implements OnChang
     });
   }
   cambiarPaso(event:DxTabsTypes.ItemClickEvent):void { if(event.itemIndex!==undefined)this.irPaso(event.itemIndex); }
-  irPaso(index:number):void { if(!this.edicion&&!this.loadingVisible&&!this.tabs[index]?.disabled){this.paso=index;this.refrescarFilas();} }
+  irPaso(index:number):void { if(!this.edicion&&!this.rankingEditando&&!this.loadingVisible&&!this.tabs[index]?.disabled){this.paso=index;this.refrescarFilas();} }
   cambiarSeccion(id:number):void {if(this.edicion||this.loadingVisible||id===this.seccionId||!this.secciones.some(s=>s.CORR_SECCION_BECA===id))return;this.seccionId=id;this.preguntaId=0;this.refrescarContexto();}
   cambiarPregunta(id:number):void {if(this.edicion||this.loadingVisible||id===this.preguntaId||!this.preguntas.some(p=>p.CORR_PREGUNTA_BECA===id))return;this.preguntaId=id;this.refrescarContexto();}
-  get filaClave():number|null {return this.filaSeleccionada ? Number((this.filaSeleccionada as unknown as Record<string,unknown>)[this.clave]) : null;}
+  get filaClave():number|string|null {
+    const valor=this.filaSeleccionada ? (this.filaSeleccionada as unknown as Record<string,unknown>)[this.clave] : null;
+    return typeof valor==='number'||typeof valor==='string' ? valor : null;
+  }
   seleccionarFila(event:{row?:{data?:Fila}}):void {
     const fila=event.row?.data;
     if(this.edicion||this.loadingVisible||!fila||!this.filas.some(f=>(f as unknown as Record<string,unknown>)[this.clave]===(fila as unknown as Record<string,unknown>)[this.clave]))return;
@@ -114,8 +121,8 @@ export class BecaCuestionarioComponent extends CBaseComponent implements OnChang
   abrirFila(event:{data?:Fila;row?:{data?:Fila}}):void {
     const fila=event.data ?? event.row?.data;if(!fila)return;this.filaSeleccionada=fila;
     if(this.paso===0){this.seccionId=(fila as BecaSeccion).CORR_SECCION_BECA;this.preguntaId=0;this.paso=1;this.refrescarContexto();}
-    else if(this.paso===1){this.preguntaId=(fila as BecaPregunta).CORR_PREGUNTA_BECA;this.refrescarContexto();if(this.usaOpciones){this.paso=2;this.refrescarFilas();}else if(!this.soloLectura&&this.permiteEdit){this.filaSeleccionada=fila;this.abrirEditor(false);}}
-    else if(!this.soloLectura&&this.permiteEdit)this.abrirEditor(false);
+    else if(this.paso===1){this.preguntaId=(fila as BecaPregunta).CORR_PREGUNTA_BECA;this.refrescarContexto();if(this.usaOpciones){this.paso=2;this.refrescarFilas();}else if(!this.edicionReglasBloqueada&&this.permiteEdit){this.filaSeleccionada=fila;this.abrirEditor(false);}}
+    else if(!this.edicionReglasBloqueada&&this.permiteEdit)this.abrirEditor(false);
   }
   private refrescarContexto():void {
     this.preguntas=(this.contenido?.PREGUNTAS ?? []).filter(p=>p.CORR_SECCION_BECA===this.seccionId).sort((a,b)=>a.ORDEN-b.ORDEN||a.CORR_PREGUNTA_BECA-b.CORR_PREGUNTA_BECA);
@@ -126,9 +133,14 @@ export class BecaCuestionarioComponent extends CBaseComponent implements OnChang
     this.refrescarFilas();
   }
   private refrescarFilas():void {
+    if(this.rankingVersionado && this.paso===3){
+      this.clave='CODIGO_CRITERIO';this.filas=this.contenido?.REGLAS_RANKING ?? [];
+      this.columnas=[{dataField:'PREGUNTAS',caption:'Componente',minWidth:240},{dataField:'MAXIMO',caption:'Máximo',width:90},{dataField:'REGLAS',caption:'Rangos y puntos',minWidth:380},{dataField:'CONDICIONES',caption:'Cuándo aplica',minWidth:300}];return;
+    }
+
     this.filaSeleccionada=undefined;
-    if(this.paso===0){this.clave='CORR_SECCION_BECA';this.filas=this.secciones;this.columnas=[{dataField:'ORDEN',caption:'Orden',width:90},{dataField:'NOMBRE_SECCION',caption:'Sección',minWidth:260},{dataField:'PORCENTAJE_SECCION',caption:'Porcentaje de la sección (%)'},{dataField:'PUNTAJE_MAXIMO',caption:'Límite de puntos (evaluación anterior)',visible:!this.contenido?.VERSION.EVALUACION_PORCENTUAL}];}
-    if(this.paso===1){this.clave='CORR_PREGUNTA_BECA';this.filas=this.preguntas;this.columnas=[{dataField:'ORDEN',caption:'Orden',width:90},{dataField:'TEXTO_PREGUNTA',caption:'Pregunta',minWidth:340},{dataField:'TIPO_RESPUESTA',caption:'Tipo de respuesta',lookup:{dataSource:this.tipos,valueExpr:'id',displayExpr:'text'}},{dataField:'PORCENTAJE_PREGUNTA',caption:'Porcentaje de la pregunta (%)'},{dataField:'REQUERIDO',caption:'Obligatoria',dataType:'boolean'}];}
+    if(this.paso===0){this.clave='CORR_SECCION_BECA';this.filas=this.secciones;this.columnas=[{dataField:'ORDEN',caption:'Orden',width:90},{dataField:'NOMBRE_SECCION',caption:'Sección',minWidth:260},{dataField:'PORCENTAJE_SECCION',caption:'Porcentaje de la sección (%)',visible:!this.rankingVersionado},{dataField:'PUNTAJE_MAXIMO',caption:this.rankingVersionado?'Máximo de puntos':'Límite de puntos (evaluación anterior)',visible:this.rankingVersionado||!this.contenido?.VERSION.EVALUACION_PORCENTUAL}];}
+    if(this.paso===1){this.clave='CORR_PREGUNTA_BECA';this.filas=this.preguntas;this.columnas=[{dataField:'ORDEN',caption:'Orden',width:90},{dataField:'TEXTO_PREGUNTA',caption:'Pregunta',minWidth:340},{dataField:'TIPO_RESPUESTA',caption:'Tipo de respuesta',lookup:{dataSource:this.tipos,valueExpr:'id',displayExpr:'text'}},{dataField:'PORCENTAJE_PREGUNTA',caption:'Porcentaje de la pregunta (%)',visible:!this.rankingVersionado},{dataField:'REQUERIDO',caption:'Obligatoria',dataType:'boolean'}];}
     if(this.paso===2){this.clave='CORR_OPCION_BECA';this.filas=this.opciones;this.columnas=[{dataField:'ORDEN',caption:'Orden',width:90},{dataField:'TEXTO_OPCION',caption:'Opción de respuesta',minWidth:350}];}
     if(this.paso===3){this.clave='CORR_PUNTAJE_BECA';this.filas=(this.contenido?.PUNTAJES ?? []).filter(p=>p.CORR_PREGUNTA_BECA===this.preguntaId);this.columnas=[{dataField:'TEXTO_OPCION',caption:'Respuesta (vacía: puntaje general)',minWidth:250},{dataField:'PUNTAJE',caption:'Puntos de la respuesta'},{dataField:'FECHA_INICIO',caption:'Inicio',dataType:'date',format:'dd/MM/yyyy'},{dataField:'FECHA_FIN',caption:'Fin',dataType:'date',format:'dd/MM/yyyy'}];}
     if(this.paso===4){this.clave='CORR_DEPENDENCIA_BECA';this.filas=(this.contenido?.DEPENDENCIAS ?? []).filter(d=>d.CORR_PREGUNTA_HIJA===this.preguntaId);this.columnas=[{dataField:'PREGUNTA_PADRE',caption:'Pregunta anterior',minWidth:300},{dataField:'OPCION_PADRE',caption:'Respuesta que muestra esta pregunta',minWidth:250}];}
@@ -136,7 +148,7 @@ export class BecaCuestionarioComponent extends CBaseComponent implements OnChang
     if(this.paso===1)this.filaSeleccionada=this.preguntas.find(p=>p.CORR_PREGUNTA_BECA===this.preguntaId);
   }
   abrirEditor(nuevo:boolean):void {
-    if(this.soloLectura||this.loadingVisible||this.edicion||this.paso>4||(nuevo?!this.permiteAdd:!this.permiteEdit)||(!nuevo&&!this.filaSeleccionada))return;
+    if(this.edicionReglasBloqueada||this.loadingVisible||this.edicion||this.paso>4||(nuevo?!this.permiteAdd:!this.permiteEdit)||(!nuevo&&!this.filaSeleccionada))return;
     const elemento=(this.paso+1) as BecaElemento;
     const fila=this.filaSeleccionada;
     const id=nuevo?0:Number((fila as unknown as Record<string,unknown>)[this.clave]);
@@ -198,7 +210,7 @@ export class BecaCuestionarioComponent extends CBaseComponent implements OnChang
   }
   override cancelar():void {if(this.loadingVisible)return;this.edicion=null;this.datos=undefined;this.AsignaStatus(UpdateType.Browse);this.pendiente.emit(false);}
   async quitar():Promise<void> {
-    if(this.soloLectura||!this.permiteDele||!this.filaSeleccionada||this.loadingVisible||this.edicion||this.paso>4)return;
+    if(this.edicionReglasBloqueada||!this.permiteDele||!this.filaSeleccionada||this.loadingVisible||this.edicion||this.paso>4)return;
     if(!await confirm('¿Desea quitar esta '+this.nombreElemento+' del borrador?','Quitar del cuestionario'))return;
     const id=Number((this.filaSeleccionada as unknown as Record<string,unknown>)[this.clave]);
     this.ejecutar('QuitarElemento',{CORR_BECA:this.corrBeca,CORR_FORMULARIO_VERSION:this.versionId,VERSION_REGISTRO:this.contenido!.VERSION.VERSION_REGISTRO,ELEMENTO:this.paso+1,ID:id});
@@ -214,7 +226,7 @@ export class BecaCuestionarioComponent extends CBaseComponent implements OnChang
     },error:error=>this.notifyApiError(error)});
   }
   async publicar():Promise<void> {
-    if(this.soloLectura||!this.permiteEdit||this.loadingVisible||this.edicion)return;
+    if(this.rankingEditando||this.soloLectura||!this.permiteEdit||this.loadingVisible||this.edicion)return;
     if(!await confirm('Revise la vista previa. Una vez que esta versión tenga solicitudes, su contenido quedará protegido. ¿Desea publicar?','Publicar cuestionario'))return;
     this.loadingVisible=true;
     this.service.guardarFormulario('PublicarVersion',{CORR_BECA:this.corrBeca,ID:this.versionId,VERSION_REGISTRO:this.contenido!.VERSION.VERSION_REGISTRO}).pipe(take(1),finalize(()=>this.loadingVisible=false)).subscribe({next:result=>{
@@ -223,7 +235,7 @@ export class BecaCuestionarioComponent extends CBaseComponent implements OnChang
       queueMicrotask(()=>{this.consultar();this.actualizado.emit();});
     },error:error=>this.notifyApiError(error)});
   }
-  salir():void {if(!this.edicion&&!this.loadingVisible)this.volver.emit();}
+  salir():void {if(!this.edicion&&!this.rankingEditando&&!this.loadingVisible)this.volver.emit();}
   opcionesDe(id:number):BecaOpcion[] {return this.opcionesIndice.get(id) ?? this.sinOpciones;}
   preguntasDe(id:number):BecaPregunta[] {return this.preguntasIndice.get(id) ?? this.sinPreguntas;}
   visible(p:BecaPregunta,visitados=new Set<number>()):boolean {

@@ -1,3 +1,4 @@
+import { RankingRevisionCambio } from './models/beca-ranking-revision';
 import { Observable } from 'rxjs';
 import { Injectable } from '@angular/core';
 import { environment } from 'src/environments/environment';
@@ -19,6 +20,9 @@ export class AcaProspectoBecaRepository {
         return this.objData.Get(this.xController, 'GetAll', xWhere, environment.UrlGENERALAPI);
     }
 
+    rankingRevision(id:number):Observable<IResult>{return this.objData.Get(this.xController,'RankingRevision',[{Parameter:'CORR_PROSPECTO_BECA',Value:id}],environment.UrlGENERALAPI);}
+    revisarRanking(data:RankingRevisionCambio):Observable<IResult>{return this.objData.Post(data,this.xController,'RevisarRanking',environment.UrlGENERALAPI);}
+    get(id:number):Observable<IResult>{return this.objData.Get(this.xController,'Get',[{Parameter:'CORR_PROSPECTO_BECA',Value:id}],environment.UrlGENERALAPI);}
     getFlujo(id:number):Observable<IResult> { return this.objData.Get(this.xController,'GetFlujo',[{Parameter:'CORR_PROSPECTO_BECA',Value:id}],environment.UrlGENERALAPI); }
     getBitacoraFlujo(id:number):Observable<IResult> { return this.objData.Get(this.xController,'GetBitacoraFlujo',[{Parameter:'CORR_PROSPECTO_BECA',Value:id}],environment.UrlGENERALAPI); }
     getBitacora(id:number):Observable<IResult> { return this.objData.Get(this.xController,'GetBitacora',[{Parameter:'CORR_PROSPECTO_BECA',Value:id}],environment.UrlGENERALAPI); }

@@ -1,3 +1,4 @@
+import { RankingRevisionFila } from './aca-prospecto-beca/models/beca-ranking-revision';
 import { Component, OnInit } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { forkJoin, from, of, throwError } from 'rxjs';
@@ -67,9 +68,9 @@ export class AcaProspectoComponent extends CBaseComponent implements OnInit {
         {caption:'Después',minWidth:220,calculateCellValue:(row:BecaBitacoraEdicion)=>this.valorHistorico(row.VALOR_NUEVO)},
     ];
 
-    get puedeModificar():boolean { return !this.isBrowse() && this.permiteEdit && !!this.flujo?.PUEDE_MODIFICAR && !this.modoEdicion && !this.loadingVisible && !this.resolviendoFlujo; }
-    get puedeIniciar():boolean { return !this.isBrowse() && this.permiteEdit && !!this.flujo?.PUEDE_INICIAR && !this.modoEdicion && !this.loadingVisible && !this.resolviendoFlujo; }
-    get puedeResolver():boolean { return !this.isBrowse() && this.permiteEdit && !!this.flujo?.PUEDE_RESOLVER && !this.modoEdicion && !this.loadingVisible && !this.guardandoEdicion && !this.resolviendoFlujo; }
+    get puedeModificar():boolean { return !this.rankingEditando && !this.isBrowse() && this.permiteEdit && !!this.flujo?.PUEDE_MODIFICAR && !this.modoEdicion && !this.loadingVisible && !this.resolviendoFlujo; }
+    get puedeIniciar():boolean { return !this.rankingEditando && !this.isBrowse() && this.permiteEdit && !!this.flujo?.PUEDE_INICIAR && !this.modoEdicion && !this.loadingVisible && !this.resolviendoFlujo; }
+    get puedeResolver():boolean { return !this.rankingEditando && !this.isBrowse() && this.permiteEdit && !!this.flujo?.PUEDE_RESOLVER && !this.modoEdicion && !this.loadingVisible && !this.guardandoEdicion && !this.resolviendoFlujo; }
     get resuelta():boolean { return this.flujo?.ESTADO_BECA==='APROBADA' || this.flujo?.ESTADO_BECA==='RECHAZADA'; }
 
     mCICLO: AcaProspectoCiclo[] = [];
@@ -198,6 +199,7 @@ export class AcaProspectoComponent extends CBaseComponent implements OnInit {
     }
 
     consultar() {
+        if(this.rankingEditando)return;
         const param = this.fillParam();
         if (!(param.ANIO > 0 && param.NUMERO_PERIODO > 0)) {
             this.models = [];
@@ -373,6 +375,18 @@ export class AcaProspectoComponent extends CBaseComponent implements OnInit {
             });
     }
 
+    protegerRevision(e:{cancel?:boolean|PromiseLike<boolean>}):void{if(this.rankingEditando)e.cancel=true;}
+    pestanaPrincipal=0;
+    rankingEditando=false;
+    actualizarContextoRevision():void {
+        if(!this.rankingEditando&&!this.modoEdicion&&!this.guardandoEdicion&&!this.resolviendoFlujo&&this.model?.CORR_PROSPECTO_BECA>0)this.cargarDetalle(this.model.CORR_PROSPECTO_BECA);
+    }
+    rankingActualizado(f:RankingRevisionFila):void {
+        this.model.PUNTAJE_TOTAL=f.PUNTAJE_PARCIAL;
+        this.model.PORCENTAJE_TOTAL=f.PUNTAJE_PARCIAL;
+        this.cargarFlujo(f.CORR_PROSPECTO_BECA);
+        this.service.get(f.CORR_PROSPECTO_BECA).pipe(take(1)).subscribe({next:r=>{if(r.Result && this.model?.CORR_PROSPECTO_BECA===f.CORR_PROSPECTO_BECA){const row=Array.isArray(r.Data)?r.Data[0]:r.Data;if(row)Object.assign(this.model,row);}},error:e=>this.notifyApiError(e)});
+    }
     private cargarFlujo(id:number):void {
         this.flujo=undefined;
         this.bitacoraFlujo=[];
@@ -442,7 +456,7 @@ export class AcaProspectoComponent extends CBaseComponent implements OnInit {
     }
 
     override cancelar():void {
-        if(this.resolviendoFlujo || this.guardandoEdicion)return;
+        if(this.rankingEditando || this.resolviendoFlujo || this.guardandoEdicion)return;
         if(this.modoEdicion){this.cancelarEdicion();return;}
         this.popupResolucion=false;
         this.flujo=undefined;

@@ -20,7 +20,13 @@ namespace SGUEES.Repositories {
    var opciones=await LeerConfiguracionAsync<BecaOpcionFila>("V_ACA_BECA_EDITOR_OPCION",empresa,version:version);if(!opciones.Result)return opciones;
    var puntajes=await LeerConfiguracionAsync<BecaPuntajeFila>("V_ACA_BECA_EDITOR_PUNTAJE",empresa,version:version);if(!puntajes.Result)return puntajes;
    var dependencias=await LeerConfiguracionAsync<BecaDependenciaFila>("V_ACA_BECA_EDITOR_DEPENDENCIA",empresa,version:version);if(!dependencias.Result)return dependencias;
-   return new CResult{Result=true,Data=new BecaCuestionarioContenido { VERSION=v,SECCIONES=(List<BecaSeccionFila>)secciones.Data,PREGUNTAS=(List<BecaPreguntaFila>)preguntas.Data,OPCIONES=(List<BecaOpcionFila>)opciones.Data,PUNTAJES=(List<BecaPuntajeFila>)puntajes.Data,DEPENDENCIAS=(List<BecaDependenciaFila>)dependencias.Data }};
+   var reglas=new List<BecaRankingReglaFila>();
+   if(v.MOTOR_EVALUACION=="RANKING_2027_V1") {
+    var ranking=await LeerConfiguracionAsync<BecaRankingReglaFila>("V_ACA_BECA_EDITOR_RANKING",empresa,beca:beca,version:version);
+    if(!ranking.Result)return ranking;
+    reglas=(List<BecaRankingReglaFila>)ranking.Data;
+   }
+   return new CResult{Result=true,Data=new BecaCuestionarioContenido { VERSION=v,REGLAS_RANKING=reglas,SECCIONES=(List<BecaSeccionFila>)secciones.Data,PREGUNTAS=(List<BecaPreguntaFila>)preguntas.Data,OPCIONES=(List<BecaOpcionFila>)opciones.Data,PUNTAJES=(List<BecaPuntajeFila>)puntajes.Data,DEPENDENCIAS=(List<BecaDependenciaFila>)dependencias.Data }};
   }
   public async Task<CResult> GuardarCuestionarioAsync(string operacion,BecaCuestionarioCambio data,string usuario,string estacion) {
    try {

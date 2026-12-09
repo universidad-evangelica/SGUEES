@@ -42,4 +42,6 @@ p{margin:5px 0 0;color:var(--sguees-text-secondary);font-size:12px;line-height:1
 
 .barra-tabla>dx-button{order:-1}
 
-.barra-tabla{justify-content:flex-start}.barra-tabla>.acciones{order:-1;width:100%}.workspace-header{flex-direction:column;align-items:flex-start}
+.barra-tabla{justify-content:flex-start}.barra-tabla>.acciones{order:-1;width:auto;max-width:100%}.workspace-header{flex-direction:column;align-items:flex-start}
+
+.barra-tabla .filtro-nivel select{height:32px;padding:4px 8px}

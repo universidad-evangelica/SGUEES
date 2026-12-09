@@ -1,3 +1,4 @@
+import { RankingRevisionCambio } from './models/beca-ranking-revision';
 import { Observable } from 'rxjs';
 import { Injectable } from '@angular/core';
 import { IParam } from 'src/app/FxAPI/IParam';
@@ -11,6 +12,9 @@ import { BecaResolucion } from './models/beca-flujo';
 export class AcaProspectoBecaService {
     constructor(private repo: AcaProspectoBecaRepository) {}
 
+    rankingRevision(id:number):Observable<IResult>{return this.repo.rankingRevision(id);}
+    revisarRanking(data:RankingRevisionCambio):Observable<IResult>{return this.repo.revisarRanking(data);}
+    get(id:number):Observable<IResult>{return this.repo.get(id);}
     getFlujo(id:number):Observable<IResult> { return this.repo.getFlujo(id); }
     getBitacoraFlujo(id:number):Observable<IResult> { return this.repo.getBitacoraFlujo(id); }
     getBitacora(id:number):Observable<IResult> { return this.repo.getBitacora(id); }

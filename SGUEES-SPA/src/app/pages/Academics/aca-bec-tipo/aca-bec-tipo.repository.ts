@@ -1,3 +1,4 @@
+import { RankingPerfil } from './models/beca-ranking';
 import { BecaCuestionarioCambio, BecaEditorAccion } from './models/beca-formulario';
 import { BecaFormularioAccion, BecaFormularioCambio } from './models/beca-formulario';
 import { Injectable } from '@angular/core';
@@ -44,6 +45,8 @@ export class AcaBecTipoRepository {
 	activarInactivar(model: any, xWhere: IParam[]): Observable<IResult> {
 		return this.objData.Put(model, this.xController, 'ActivarInactivar', xWhere, environment.UrlGENERALAPI);
 	}
+ rankingPerfil(beca:number,version:number):Observable<IResult> { return this.objData.Get(this.xController,'RankingPerfil',[{Parameter:'CORR_BECA',Value:beca},{Parameter:'CORR_FORMULARIO_VERSION',Value:version}],environment.UrlGENERALAPI); }
+ guardarRankingPerfil(data:RankingPerfil):Observable<IResult> { return this.objData.Post(data,this.xController,'GuardarRankingPerfil',environment.UrlGENERALAPI); }
  cuestionarios():Observable<IResult> { return this.objData.Get(this.xController,'Cuestionarios',[],environment.UrlGENERALAPI); }
  formularios(): Observable<IResult> { return this.objData.Get(this.xController,'Formularios',[],environment.UrlGENERALAPI); }
  versiones(): Observable<IResult> { return this.objData.Get(this.xController,'Versiones',[],environment.UrlGENERALAPI); }

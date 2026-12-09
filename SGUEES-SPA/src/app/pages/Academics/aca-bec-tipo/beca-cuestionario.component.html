@@ -1,18 +1,19 @@
 
 <div class="content-block dx-card responsive-paddings" *ngIf="contenido">
   <h3>{{ contenido.VERSION.NOMBRE_FORMULARIO }} · Versión {{ contenido.VERSION.VERSION_FORMULARIO }}</h3>
-  <p class="guia" *ngIf="soloLectura">Versión publicada: puede consultar y probar el cuestionario. {{contenido.VERSION.CANT_SOLICITUDES ? 'Tiene solicitudes asociadas: cree una nueva versión para cambiarlo.' : 'No tiene solicitudes: pulse Modificar cuestionario o vuelva a Versiones para reabrir esta misma versión.'}}</p>
-  <p class="guia" *ngIf="!soloLectura">Borrador. Agregue una sección, escriba sus preguntas y defina las opciones cuando corresponda. Revise la vista previa antes de publicar.</p>
-  <p class="guia" *ngIf="!soloLectura || contenido.VERSION.EVALUACION_PORCENTUAL">Porcentaje distribuido entre secciones: {{ porcentajeSecciones | number:'1.0-2' }} % de 100 %.</p>
-  <p class="guia" *ngIf="soloLectura && !contenido.VERSION.EVALUACION_PORCENTUAL">Esta versión conserva la evaluación anterior por puntos. Para distribuir porcentajes entre preguntas, cree una nueva versión.</p>
+  <p class="guia" *ngIf="soloLectura && !rankingVersionado">Versión publicada: puede consultar y probar el cuestionario. {{contenido.VERSION.CANT_SOLICITUDES ? 'Tiene solicitudes asociadas: cree una nueva versión para cambiarlo.' : 'No tiene solicitudes: pulse Modificar cuestionario o vuelva a Versiones para reabrir esta misma versión.'}}</p>
+  <p class="guia" *ngIf="!soloLectura && !rankingVersionado">Borrador. Agregue una sección, escriba sus preguntas y defina las opciones cuando corresponda. Revise la vista previa antes de publicar.</p>
+  <p class="guia" *ngIf="!rankingVersionado && (!soloLectura || contenido.VERSION.EVALUACION_PORCENTUAL)">Porcentaje distribuido entre secciones: {{ porcentajeSecciones | number:'1.0-2' }} % de 100 %.</p>
+  <p class="guia" *ngIf="soloLectura && !rankingVersionado && !contenido.VERSION.EVALUACION_PORCENTUAL">Esta versión conserva la evaluación anterior por puntos. Para distribuir porcentajes entre preguntas, cree una nueva versión.</p>
+  <p class="guia" *ngIf="rankingVersionado">Esta versión utiliza el ranking 2027 específico de la beca, con máximo de 100 puntos. Puede consultar las preguntas y probar su vista previa. Los rangos, requisitos y puntajes se mantienen conjuntamente; el editor porcentual convencional queda en consulta para conservar su coherencia.</p>
   <div class="acciones" *ngIf="!edicion">
-    <dx-button text="Volver a versiones y asignación" icon="back" [disabled]="loadingVisible" (onClick)="salir()"></dx-button>
-    <dx-button text="Publicar cuestionario" type="success" icon="check" *ngIf="!soloLectura && permiteEdit" [disabled]="loadingVisible" (onClick)="publicar()"></dx-button>
+    <dx-button text="Volver a versiones y asignación" icon="back" [disabled]="loadingVisible || rankingEditando" (onClick)="salir()"></dx-button>
+    <dx-button text="Publicar cuestionario" type="success" icon="check" *ngIf="!soloLectura && permiteEdit" [disabled]="loadingVisible || rankingEditando" (onClick)="publicar()"></dx-button>
   </div>
-  <dx-tabs [items]="tabs" [selectedIndex]="paso" [disabled]="!!edicion || loadingVisible" [showNavButtons]="true" [scrollByContent]="true"
+  <dx-tabs [items]="tabs" [selectedIndex]="paso" [disabled]="!!edicion || rankingEditando || loadingVisible" [showNavButtons]="true" [scrollByContent]="true"
     width="100%" (onItemClick)="cambiarPaso($event)"></dx-tabs>
 
-  <div class="contexto" *ngIf="paso > 0 && paso < 5 && !edicion">
+  <div class="contexto" *ngIf="paso > 0 && paso < 5 && !edicion && !(rankingVersionado && paso === 3)">
     <div>
       <label>Sección</label>
       <dx-select-box [dataSource]="secciones" valueExpr="CORR_SECCION_BECA" displayExpr="NOMBRE_SECCION" [value]="seccionId"
@@ -26,7 +27,7 @@
         (onValueChanged)="cambiarPregunta($event.value)"></dx-select-box>
     </div>
   </div>
-  <p class="guia" *ngIf="paso === 1 && (!soloLectura || contenido.VERSION.EVALUACION_PORCENTUAL)">Porcentaje distribuido entre las preguntas de esta sección: {{ porcentajePreguntas | number:'1.0-2' }} %.</p>
+  <p class="guia" *ngIf="paso === 1 && !rankingVersionado && (!soloLectura || contenido.VERSION.EVALUACION_PORCENTUAL)">Porcentaje distribuido entre las preguntas de esta sección: {{ porcentajePreguntas | number:'1.0-2' }} %.</p>
 
   <div *ngIf="edicion && datos">
     <h3>{{ tituloEditor }}</h3>
@@ -44,14 +45,16 @@
     <p class="guia" *ngIf="paso === 1">Agregue el texto de cada pregunta, el tipo de respuesta y si es obligatoria. Seleccione una pregunta para configurar sus opciones, puntajes o condiciones.</p>
     <p *ngIf="paso === 1 && preguntaActual && !usaOpciones">Este tipo de pregunta no utiliza opciones de selección.</p>
     <p class="guia" *ngIf="paso === 2">Cada opción es una respuesta que el aspirante podrá seleccionar, por ejemplo «Trabaja», «Estudia» u «Otro». Los puntajes se configuran en el paso 4.</p>
-    <p class="guia" *ngIf="paso === 3">Asigne puntos a la respuesta general o a cada opción. Si la pregunta no califica, puede dejarla sin reglas de puntaje.</p>
+    <p class="guia" *ngIf="paso === 3 && !rankingVersionado">Asigne puntos a la respuesta general o a cada opción. Si la pregunta no califica, puede dejarla sin reglas de puntaje.</p>
+    <p class="guia" *ngIf="paso === 3 && rankingVersionado">Reglas de ranking de esta beca. Las alternativas PAES/AVANZO y las vías de ingreso no se suman entre sí: solo se aplica la correspondiente a las respuestas. Los casos marcados para revisión quedan pendientes.</p>
     <p class="guia" *ngIf="paso === 4">Sin condiciones, la pregunta siempre aparece. Agregue una condición solo si depende de una respuesta anterior.</p>
-    <app-barra-data-mtto *ngIf="!soloLectura" [ocultarEncabezado]="true" [isBrowse]="true" [isForm]="false" [showRibbon]="true" [showRefresh]="false" [permiteAdd]="permiteAdd && !loadingVisible" (nuevo)="abrirEditor(true)"></app-barra-data-mtto>
-    <div class="acciones" *ngIf="!soloLectura">
+    <app-barra-data-mtto *ngIf="!edicionReglasBloqueada" [ocultarEncabezado]="true" [isBrowse]="true" [isForm]="false" [showRibbon]="true" [showRefresh]="false" [permiteAdd]="permiteAdd && !loadingVisible" (nuevo)="abrirEditor(true)"></app-barra-data-mtto>
+    <div class="acciones" *ngIf="!edicionReglasBloqueada">
       <dx-button [text]="'Editar ' + nombreElemento" icon="edit" *ngIf="permiteEdit" [disabled]="loadingVisible || !filaSeleccionada" (onClick)="abrirEditor(false)"></dx-button>
       <dx-button [text]="'Quitar ' + nombreElemento" icon="remove" *ngIf="permiteDele" [disabled]="loadingVisible || !filaSeleccionada" (onClick)="quitar()"></dx-button>
     </div>
-    <app-data-grid-mtto [models]="filas" [columns]="columnas" [keyExpr]="clave" [gridHeight]="390" [wordWrapEnabled]="true"
+    <app-beca-ranking-editor *ngIf="rankingVersionado && paso === 3" [contenido]="contenido" [beca]="corrBeca" [puedeEditar]="permiteEdit" (pendiente)="rankingEditando=$event;pendiente.emit($event)" (actualizado)="consultar();actualizado.emit()"></app-beca-ranking-editor>
+    <app-data-grid-mtto *ngIf="!(rankingVersionado && paso === 3)" [models]="filas" [columns]="columnas" [keyExpr]="clave" [gridHeight]="390" [wordWrapEnabled]="true"
       [permiteEditar]="false" [permiteDele]="false" [showAdd]="false" [showRefresh]="false" [showExport]="false" [showSearch]="true"
       [pageSize]="10" [focusedRowKey]="filaClave" (focusedRowChanged)="seleccionarFila($event)" (rowDblClick)="abrirFila($event)"></app-data-grid-mtto>
     <div class="acciones">

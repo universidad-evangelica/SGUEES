@@ -1,3 +1,4 @@
+import { RankingPerfil } from './models/beca-ranking';
 import { BecaCuestionarioListado, BecaCuestionarioContenido, BecaCuestionarioCambio, BecaEditorAccion } from './models/beca-formulario';
 import { map } from 'rxjs/operators';
 import { BecaFormulario, BecaVersion, BecaAsignacion, BecaCiclo, BecaPlantilla, BecaFormularioAccion, BecaFormularioCambio } from './models/beca-formulario';
@@ -438,6 +439,8 @@ export class AcaBecTipoService {
    return value.getFullYear()+'-'+String(value.getMonth()+1).padStart(2,'0')+'-'+String(value.getDate()).padStart(2,'0');
  }
 
+ rankingPerfil(beca:number,version:number):Observable<IResult> { return this.repo.rankingPerfil(beca,version); }
+ guardarRankingPerfil(data:RankingPerfil):Observable<IResult> { return this.repo.guardarRankingPerfil(data); }
  contenidoCuestionario(beca:number,version:number):Observable<BecaCuestionarioContenido> {
   return this.repo.contenidoCuestionario(beca,version).pipe(map(result=>{if(!result.Result)throw result;return result.Data as BecaCuestionarioContenido;}));
  }
