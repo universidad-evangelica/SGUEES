@@ -13,7 +13,7 @@ interface EvidenciaPregunta {
 }
 interface ConfirmacionPregunta extends EvidenciaPregunta {respuestas:string[];documentos:AcaProspectoBecaArchivo[];}
 @Component({selector:'app-beca-ranking-revision',standalone:true,imports:[CommonModule,DxButtonModule,DxNumberBoxModule,DxSelectBoxModule,DxTextAreaModule],
- templateUrl:'./beca-ranking-revision.component.html',styles:[`.acciones{display:flex;justify-content:flex-start;flex-wrap:wrap;gap:10px;margin:16px 0}label{display:block;margin:14px 0 6px}.error{color:#ef9a9a}.resumen{display:flex;flex-wrap:wrap;gap:24px;margin:16px 0}.confirmacion{border:1px solid var(--border-color,#555);border-radius:8px;padding:18px;margin:16px 0}.confirmacion h4{font-size:16px;line-height:1.5;margin:0 0 12px}.confirmacion p{overflow-wrap:anywhere}.respuesta{white-space:pre-wrap;margin:8px 0 18px}.documento{padding-top:12px;border-top:1px solid var(--border-color,#555)}.aviso-cumplimiento{display:flex;align-items:flex-start;gap:12px;margin:12px 0;padding:12px 16px;border:1px solid #edb951;border-left-width:6px;border-radius:8px;background:#342a15;color:#ffe2a0}.aviso-cumplimiento strong{display:block;font-size:18px;line-height:1.3}.aviso-cumplimiento p{margin:4px 0;font-size:13px;line-height:1.4}.aviso-cumplimiento small{display:block;font-size:12px;line-height:1.4}.aviso-icono{flex-shrink:0;font-size:24px;font-weight:bold;line-height:1}.aviso-cumple{background:#142e23;border-color:#62d89d;color:#b9f6d4}.aviso-no-cumple{background:#381e22;border-color:#ff8f96;color:#ffd1d5}.sin-vinculo{padding:16px;border:1px dashed var(--border-color,#777);border-radius:8px}`]})
+ templateUrl:'./beca-ranking-revision.component.html',styles:[`.acciones{display:flex;justify-content:flex-start;flex-wrap:wrap;gap:10px;margin:16px 0}label{display:block;margin:14px 0 6px}.error{color:#ef9a9a}.resumen{display:flex;flex-wrap:wrap;gap:24px;margin:16px 0}.confirmacion{border:1px solid var(--border-color,#555);border-radius:8px;padding:18px;margin:16px 0}.confirmacion h4{font-size:16px;line-height:1.5;margin:0 0 12px}.confirmacion p{overflow-wrap:anywhere}.respuesta{white-space:pre-wrap;margin:8px 0 18px}.documento{padding-top:12px;border-top:1px solid var(--border-color,#555)}.revision-abierta{padding:12px 16px;border:1px solid var(--border-color,#777);border-left-width:4px;border-radius:8px}.revision-abierta p{margin:0}.revision-abierta .acciones{margin:10px 0 0}.aviso-cumplimiento{display:flex;align-items:flex-start;gap:12px;margin:12px 0;padding:12px 16px;border:1px solid #edb951;border-left-width:6px;border-radius:8px;background:#342a15;color:#ffe2a0}.aviso-cumplimiento strong{display:block;font-size:18px;line-height:1.3}.aviso-cumplimiento p{margin:4px 0;font-size:13px;line-height:1.4}.aviso-cumplimiento small{display:block;font-size:12px;line-height:1.4}.aviso-icono{flex-shrink:0;font-size:24px;font-weight:bold;line-height:1}.aviso-cumple{background:#142e23;border-color:#62d89d;color:#b9f6d4}.aviso-no-cumple{background:#381e22;border-color:#ff8f96;color:#ffd1d5}.sin-vinculo{padding:16px;border:1px dashed var(--border-color,#777);border-radius:8px}`]})
 export class BecaRankingRevisionComponent implements OnChanges {
  @Input() cuestionario?:TemplateRef<{revision:BecaRankingRevisionComponent;editor:TemplateRef<unknown>}>;
  @Input() solicitud=0;@Input() puedeEditar=false;@Input() bloqueado=false;
@@ -26,6 +26,7 @@ export class BecaRankingRevisionComponent implements OnChanges {
  estadoCumplimiento:'cumple'|'no-cumple'|'pendiente'='pendiente';
  private revisionesPorPregunta=new Map<number,RankingRevisionFila[]>();
  private readonly sinRevisiones:RankingRevisionFila[]=[];
+ private revisionHabilitada=false;
  private contextoConfirmaciones?:{
   solicitud:number;seleccion:RankingRevisionFila|undefined;evidencias:string|null|undefined;
   respuestas:AcaProspectoBecaRespuesta[];archivos:AcaProspectoBecaArchivo[];resultado:ConfirmacionPregunta[];
@@ -33,8 +34,11 @@ export class BecaRankingRevisionComponent implements OnChanges {
  readonly decisiones=[{id:true,text:'Cumple'},{id:false,text:'No cumple'}];
  constructor(private service:AcaProspectoBecaService){}
  ngOnChanges(cambios:SimpleChanges):void {
-  if(cambios['solicitud']){this.datos=undefined;this.seleccion=undefined;this.pendiente.emit(false);this.consultar();}
-  else if(cambios['respuestas'])this.indexarRevisiones();
+  if(cambios['solicitud']){this.revisionHabilitada=this.puedeEditar;this.datos=undefined;this.seleccion=undefined;this.pendiente.emit(false);this.consultar();}
+  else {
+   if(cambios['respuestas'])this.indexarRevisiones();
+   if(cambios['puedeEditar']&&this.puedeEditar&&!this.revisionHabilitada){this.revisionHabilitada=true;this.consultar();}
+  }
  }
  revisionesPregunta(id:number):RankingRevisionFila[]{return this.revisionesPorPregunta.get(id)??this.sinRevisiones;}
  trackRevision(_indice:number,f:RankingRevisionFila):string{return f.CLAVE;}
