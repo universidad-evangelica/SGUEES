@@ -1,5 +1,9 @@
 <p *ngIf="error" role="alert" class="error">{{error}}</p><p *ngIf="mensaje" role="status">{{mensaje}}</p>
 <div class="acciones"><dx-button text="Actualizar evaluación" icon="refresh" [disabled]="cargando || contextoCargando || !!datos" (onClick)="actualizar()"></dx-button></div>
+<div *ngIf="datos" role="status" class="revision-abierta">
+ <p><strong>Revisión abierta: {{seleccion?.NOMBRE}}</strong><br>Guarde o cancele esta revisión para poder revisar otra respuesta.</p>
+ <div class="acciones"><dx-button text="Cancelar revisión actual" [disabled]="cargando" (onClick)="cancelar()"></dx-button></div>
+</div>
 <ng-container *ngIf="filas[0] as resumen">
  <section *ngIf="!cargando && !error" class="aviso-cumplimiento" [class.aviso-cumple]="estadoCumplimiento === 'cumple'" [class.aviso-no-cumple]="estadoCumplimiento === 'no-cumple'" role="status" aria-live="polite" aria-atomic="true">
   <span class="aviso-icono" aria-hidden="true">{{estadoCumplimiento === 'cumple' ? '✓' : estadoCumplimiento === 'no-cumple' ? '✕' : '!'}}</span>
