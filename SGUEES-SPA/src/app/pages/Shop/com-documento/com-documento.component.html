@@ -691,7 +691,7 @@
 <dx-load-panel
 	#loadPanel
 	shadingColor="rgba(0,0,0,0.4)"
-	[position]="{ my: 'center', at: 'center', of: '#LoadPanel' }"
+	[position]="posicionCarga"
 	[(visible)]="loadingVisible"
 	[showIndicator]="true"
 	[showPane]="true"
@@ -817,6 +817,11 @@
       [width]="130"
       [dataType]="'date'"
       [format]="'dd/MM/yyyy'"
+    ></dxi-column>
+    <dxi-column
+      dataField="NOMBRE_TIPO_DTE"
+      caption="Tipo DTE"
+      [width]="150"
     ></dxi-column>
     <dxi-column
       dataField="NOMBRE_PROVEEDOR"
