@@ -16,6 +16,7 @@ import { DxDataGridComponent } from 'devextreme-angular/ui/data-grid';
 import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
 import { ComDocumentoCr } from './models/com-documento-cr';
 import { ComDocumentoAnularCr } from './models/com-documento-anular-cr';
+import { DteEsquemaService } from './dte-esquema.service';
 
 @Component({
   standalone: false,
@@ -117,12 +118,16 @@ export class ComDocumentoComponent extends CBaseComponent implements OnInit {
     { dataField: 'CODIGO_PROVEEDOR', caption: 'Código', width: 120 },
     { dataField: 'NOMBRE_PROVEEDOR', caption: 'Nombre', width: 360 },
   ];
+  posicionCarga: any = { my: 'center', at: 'center', of: window };
+  private totalesPreviewToken = 0;
+  private montosJsonPendientes: { gravado: number; exento: number; noSujeto: number } | null = null;
   // #endregion
 	constructor(
 		public override appInfoService: AppInfoService,
 		public override router: ActivatedRoute,
 		private service: ComDocumentoService,
-    private sanitization: DomSanitizer
+    private sanitization: DomSanitizer,
+    private dteEsquema: DteEsquemaService,
 	) {
 		super(appInfoService, router);
 		this.columns = this.service.getColumns();
@@ -1473,16 +1478,20 @@ export class ComDocumentoComponent extends CBaseComponent implements OnInit {
 
  //#region <Totales>
   consultarCOM_DOCUMENTO_TOTAL() {
+    const token = ++this.totalesPreviewToken;
     this.service
       .getAllCOM_DOCUMENTO_TOTAL({ANIO_PERIODO: this.model.ANIO_PERIODO, MES_PERIODO: this.model.MES_PERIODO,CORR_DOCUMENTO: this.model.CORR_DOCUMENTO})
       .pipe(take(1))
       .subscribe({
         next: (response: any) => {
-          if (response.Result) {
-            this.mCOM_DOCUMENTO_TOTAL = response.Data;
-            if (this.mCOM_DOCUMENTO_TOTAL.length === 0) {
-              this.consultarCOM_DOCUMENTO_TOTAL_PREVIEW();
-            }
+          if (token !== this.totalesPreviewToken || !response.Result) {
+            return;
+          }
+          this.mCOM_DOCUMENTO_TOTAL = response.Data;
+          if (this.mCOM_DOCUMENTO_TOTAL.length === 0) {
+            this.consultarCOM_DOCUMENTO_TOTAL_PREVIEW();
+          } else {
+            this.aplicarMontosJsonPendientes();
           }
         },
         error: (error: any) => {
@@ -1492,14 +1501,17 @@ export class ComDocumentoComponent extends CBaseComponent implements OnInit {
   }
 
   consultarCOM_DOCUMENTO_TOTAL_PREVIEW() {
+    const token = ++this.totalesPreviewToken;
     this.service
       .getAllCOM_DOCUMENTO_TOTAL_PREV({ANIO_PERIODO: this.model.ANIO_PERIODO, MES_PERIODO: this.model.MES_PERIODO,CORR_DOCUMENTO: this.model.CORR_DOCUMENTO,CORR_TIPO_GASTO: this.model.CORR_TIPO_GASTO,CORR_TIPO_DOC: this.model.CORR_TIPO_DOC})
       .pipe(take(1))
       .subscribe({
         next: (response: any) => {
-          if (response.Result) {
-            this.mCOM_DOCUMENTO_TOTAL = response.Data;
+          if (token !== this.totalesPreviewToken || !response.Result) {
+            return;
           }
+          this.mCOM_DOCUMENTO_TOTAL = response.Data;
+          this.aplicarMontosJsonPendientes();
         },
         error: (error: any) => {
           this.notifyFx(error, NotifyType.Error);
@@ -1594,9 +1606,15 @@ export class ComDocumentoComponent extends CBaseComponent implements OnInit {
   }
 
   guardarDocPopup() {
-    this.model=this.mCOM_JSON_SELECCIONADO;
-    this.model.CREADO_DESDE_JSON=true;
-    this.guardarSinSalir();
+    const fila = this.mCOM_JSON_SELECCIONADO;
+    if (!fila?.DTE) {
+      this.notifyFx('Seleccione un JSON validado de consumidor final (01) o crédito fiscal (03).', NotifyType.Warning);
+      return;
+    }
+    if (this.banderaMtto !== UpdateType.Add) {
+      this.nuevo();
+    }
+    this.aplicarDteAlFormulario(fila);
     this.popupVisibleJson = false;
     this.btnDocumentosElectronicos = '';
     this.btnVistaPrevia = 'Vista Legible';
@@ -1607,100 +1625,203 @@ export class ComDocumentoComponent extends CBaseComponent implements OnInit {
   }
 
   focusedRowChangedComJson(e: any) {
-    if (this.dataComJson.focusedRowIndex >= 0 && e.row.rowType === 'data') {
-      if (this.banderaMtto === UpdateType.Add) {
-        this.mCOM_JSON_SELECCIONADO = e.row.data;
-      }
+    if (this.dataComJson.focusedRowIndex >= 0 && e.row?.rowType === 'data') {
+      this.mCOM_JSON_SELECCIONADO = e.row.data;
     } else {
       this.mCOM_JSON_SELECCIONADO = null;
     }
   }
 
 
-  onFileChanged(event:any) {
-    var selectedFile = event.target.files[0];
-    const fileReader = new FileReader();
-    fileReader.readAsText(selectedFile, "UTF-8");
-    fileReader.onload = () => {
-     this.vData = JSON.parse(fileReader.result?.toString() || '{}');
-     if(this.vData?.identificacion.tipoDte==="01"){
-        this.service
-        .GenerarFE(JSON.parse(fileReader.result?.toString() || '{}'))
-        .pipe(take(1))
-        .subscribe({
-          next: (response: any) => {
-            if (response.Result) {
-              this.notifyFx('Json Cargado con exito!', NotifyType.Success);
-              this.consultarCOM_JSON();
-            } else {
-              this.notifyFx(response.ErrorMessage, NotifyType.Error);
-            }
-            if (this.fileInput) {
-            this.fileInput.nativeElement.value = '';
+  onFileChanged(event: any) {
+    const archivo = event?.target?.files?.[0] as File | undefined;
+    const input = event?.target as HTMLInputElement | undefined;
+    if (!archivo) {
+      return;
+    }
+    this.loadingVisible = true;
+    const lector = new FileReader();
+    lector.onload = async () => {
+      try {
+        let dte: any;
+        try {
+          dte = JSON.parse(String(lector.result ?? ''));
+        } catch {
+          this.notifyFx('El archivo no tiene un formato JSON válido.', NotifyType.Error);
+          return;
         }
-          },
-          error: (error: any) => {
-            this.notifyFx(error, NotifyType.Error);
-            if (this.fileInput) {
-              this.fileInput.nativeElement.value = '';
-             }
-          },
-        });
-      }else if(this.vData?.identificacion.tipoDte==="03"){
-        this.service
-        .GenerarCCF(JSON.parse(fileReader.result?.toString() || '{}'))
-        .pipe(take(1))
-        .subscribe({
-          next: (response: any) => {
-            if (response.Result) {
-              this.notifyFx('Json Cargado con exito!', NotifyType.Success);
-              this.consultarCOM_JSON();
-            } else {
-              this.notifyFx(response.ErrorMessage, NotifyType.Error);
-            }
-            if (this.fileInput) {
-              this.fileInput.nativeElement.value = '';
-            }
-          },
-          error: (error: any) => {
-            this.notifyFx(error, NotifyType.Error);
-            if (this.fileInput) {
-              this.fileInput.nativeElement.value = '';
-            }
-          },
-        });
-      }else if (this.vData?.identificacion.tipoDte==="09"){
-        this.service
-        .GenerarDLCE(JSON.parse(fileReader.result?.toString() || '{}'))
-        .pipe(take(1))
-        .subscribe({
-          next: (response: any) => {
-            if (response.Result) {
-              this.notifyFx('Json Cargado con exito!', NotifyType.Success);
-              this.consultarCOM_JSON();
-            } else {
-              this.notifyFx(response.ErrorMessage, NotifyType.Error);
-            }
-            if (this.fileInput) {
-              this.fileInput.nativeElement.value = '';
-            }
-          },
-          error: (error: any) => {
-            this.notifyFx(error, NotifyType.Error);
-            if (this.fileInput) {
-              this.fileInput.nativeElement.value = '';
-            }
-          },
-        });
+        this.vData = dte;
+        const resultado = this.dteEsquema.validar(dte);
+        if (!resultado.valido) {
+          this.notifyFx(resultado.mensaje, NotifyType.Error);
+          return;
+        }
+        this.mostrarJsonEnGrid(dte, resultado.tipoDte);
+        this.notifyFx(`${resultado.nombreTipo} leído. Revise la fila y pulse Aceptar.`, NotifyType.Success);
+      } catch (error: any) {
+        this.notifyFx(error?.message || 'No se pudo validar el JSON.', NotifyType.Error);
+      } finally {
+        this.loadingVisible = false;
+        if (input) {
+          input.value = '';
+        }
+      }
+    };
+    lector.onerror = () => {
+      this.loadingVisible = false;
+      this.notifyFx('No se pudo leer el archivo.', NotifyType.Error);
+      if (input) {
+        input.value = '';
+      }
+    };
+    lector.readAsText(archivo, 'UTF-8');
+  }
 
+  private mostrarJsonEnGrid(dte: any, tipoDte: string): void {
+    const identificacion = dte?.identificacion ?? {};
+    const fecha = this.fechaComoDate(identificacion.fecEmi);
+    const fila = {
+      ANIO_PERIODO: fecha?.getFullYear() ?? 0,
+      MES_PERIODO: fecha ? fecha.getMonth() + 1 : 0,
+      CORR_DOCUMENTO: 0,
+      FECHA_DOCUMENTO: fecha,
+      NOMBRE_PROVEEDOR: dte?.emisor?.nombre ?? '',
+      CODIGO_GENERACION: identificacion.codigoGeneracion ?? '',
+      NUMERO_CONTROL: identificacion.numeroControl ?? '',
+      SELLO_RECEPCION: dte?.selloRecibido ?? '',
+      TOTAL_DOCUMENTO: Number(dte?.resumen?.totalPagar ?? 0),
+      NOMBRE_TIPO_DTE: tipoDte === '03' ? 'Crédito fiscal' : 'Consumidor final',
+      DTE: dte,
+    };
+    const actuales = Array.isArray(this.mCOM_JSON) ? this.mCOM_JSON : [];
+    this.mCOM_JSON = [
+      fila,
+      ...actuales.filter((item: any) => item?.CODIGO_GENERACION !== fila.CODIGO_GENERACION || !item?.DTE),
+    ];
+    this.mCOM_JSON_SELECCIONADO = fila;
+  }
+
+  private aplicarDteAlFormulario(fila: any): void {
+    const dte = fila.DTE;
+    const identificacion = dte?.identificacion ?? {};
+    const resumen = dte?.resumen ?? {};
+    const tipoDte = String(identificacion.tipoDte ?? '');
+    const tipo = this.tipoDocumentoDesdeDte(tipoDte);
+    if (!tipo) {
+      this.notifyFx('No hay un tipo de documento de compras equivalente a este DTE.', NotifyType.Warning);
+    } else {
+      this.ES_ELECTRONICO = !!(tipo.ES_ELECTRONICO === true || tipo.ES_ELECTRONICO === 1);
+      this.model.CORR_TIPO_DOC = tipo.CORR_TIPO_DOC;
+      this.model.NOMBRE_TIPO_DOC = tipo.NOMBRE_TIPO_DOC ?? '';
+      this.model.NOMBRE_CORTO_TIPO_DOC = tipo.NOMBRE_CORTO_TIPO_DOC ?? '';
+      this.model.CLASE_DOCUMENTO = tipo.CLASE_DOCUMENTO ?? '';
+      this.model.SUMA_RESTA = tipo.SUMA_RESTA ?? 0;
+    }
+
+    const fecha = this.fechaComoDate(identificacion.fecEmi) ?? new Date();
+    this.model.FECHA_DOCUMENTO = fecha;
+    this.model.ANIO_PERIODO_IVA = fecha.getFullYear();
+    this.model.MES_PERIODO_IVA = fecha.getMonth() + 1;
+    this.model.CODIGO_GENERACION = identificacion.codigoGeneracion ?? '';
+    this.model.NUMERO_CONTROL = identificacion.numeroControl ?? '';
+    this.model.SELLO_RECEPCION = dte?.selloRecibido ?? '';
+    this.model.NUMERO_DOCUMENTO = this.numeroDocumentoDesdeControl(identificacion.numeroControl);
+    const totalPagar = this.redondear(Number(resumen.totalPagar ?? 0));
+    this.model.TOTAL_DOCUMENTO = totalPagar;
+    this.model.SALDO_DOCUMENTO = totalPagar;
+
+    const gravado = this.gravadoDesdeResumen(tipoDte, resumen);
+    const exento = this.redondear(Number(resumen.totalExenta ?? 0) - Number(resumen.descuExenta ?? 0));
+    const noSujeto = this.redondear(Number(resumen.totalNoSuj ?? 0) - Number(resumen.descuNoSuj ?? 0));
+    this.model.TOTAL_NETO = gravado;
+    const lineas = Array.isArray(dte?.cuerpoDocumento) ? dte.cuerpoDocumento : [];
+    this.model.CANTIDAD = this.redondear(lineas.reduce((suma: number, item: any) => suma + Number(item?.cantidad ?? 0), 0));
+
+    this.aplicarProveedorDesdeDte(dte?.emisor);
+    this.aplicarCondicionDesdeDte(resumen);
+    this.calcularFechaVencimiento();
+    this.montosJsonPendientes = { gravado, exento, noSujeto };
+    this.consultarCOM_DOCUMENTO_TOTAL_PREVIEW();
+    setTimeout(() => this.dataForm?.instance?.repaint());
+    this.notifyFx('Datos del DTE listos en el formulario. Revise proveedor, tipo de gasto y guarde.', NotifyType.Success);
+  }
+
+  private tipoDocumentoDesdeDte(tipoDte: string): any {
+    const clase = tipoDte === '03' ? 'CCF' : 'FAC';
+    const lista = (this.mCORR_TIPO_DOC ?? []).filter((item: any) => item?.CLASE_DOCUMENTO === clase);
+    const electronicos = lista.filter((item: any) => item?.ES_ELECTRONICO === true || item?.ES_ELECTRONICO === 1);
+    const candidatos = electronicos.length ? electronicos : lista;
+    if (clase === 'FAC') {
+      return candidatos.find((item: any) => !/excluido/i.test(String(item?.NOMBRE_TIPO_DOC ?? ''))) ?? candidatos[0];
+    }
+    return candidatos[0];
+  }
+
+  private aplicarProveedorDesdeDte(emisor: any): void {
+    const nit = this.soloDigitos(emisor?.nit);
+    const proveedor = (this.mCORR_PROVEEDOR ?? []).find((item: any) => nit !== '' && this.soloDigitos(item?.NUMERO_NIT) === nit);
+    if (!proveedor) {
+      this.model.CORR_PROVEEDOR = 0;
+      this.model.NOMBRE_PROVEEDOR = emisor?.nombre ?? '';
+      this.notifyFx(`No se encontró el proveedor con NIT ${emisor?.nit ?? ''} (${emisor?.nombre ?? ''}). Selecciónelo en el formulario.`, NotifyType.Warning);
+      return;
+    }
+    this.model.CORR_PROVEEDOR = proveedor.CORR_PROVEEDOR;
+    this.model.NOMBRE_PROVEEDOR = proveedor.NOMBRE_PROVEEDOR ?? emisor?.nombre ?? '';
+  }
+
+  private aplicarCondicionDesdeDte(resumen: any): void {
+    const operacion = Number(resumen?.condicionOperacion ?? 0);
+    const corr = operacion === 2 ? 2 : operacion === 1 ? 1 : 0;
+    const condicion = (this.mCORR_CONDICION_PAGO ?? []).find((item: any) => Number(item?.CORR_CONDICION_PAGO) === corr);
+    if (!condicion) {
+      return;
+    }
+    this.model.CORR_CONDICION_PAGO = condicion.CORR_CONDICION_PAGO;
+    this.model.NOMBRE_CONDICION_PAGO = condicion.NOMBRE_CONDICION_PAGO ?? '';
+    const periodo = Number(resumen?.pagos?.[0]?.periodo ?? 0);
+    this.model.DIAS_CREDITO = this.esCondicionCredito()
+      ? (periodo > 0 ? periodo : Number(condicion.DIAS_CREDITO ?? 0))
+      : 0;
+  }
+
+  private gravadoDesdeResumen(tipoDte: string, resumen: any): number {
+    const base = Number(resumen?.totalGravada ?? 0) - Number(resumen?.descuGravada ?? 0);
+    if (tipoDte === '01') {
+      return this.redondear(base - Number(resumen?.totalIva ?? 0));
+    }
+    return this.redondear(base);
+  }
+
+  private numeroDocumentoDesdeControl(numeroControl: unknown): string {
+    const texto = String(numeroControl ?? '');
+    const secuencia = (texto.split('-').pop() ?? '').replace(/^0+/, '');
+    return (secuencia || texto).slice(0, 150);
+  }
+
+  private soloDigitos(valor: unknown): string {
+    return String(valor ?? '').replace(/\D/g, '');
+  }
+
+  private redondear(valor: number): number {
+    return Math.round((Number(valor) + Number.EPSILON) * 100) / 100;
+  }
+
+  private aplicarMontosJsonPendientes(): void {
+    const montos = this.montosJsonPendientes;
+    if (!montos || !Array.isArray(this.mCOM_DOCUMENTO_TOTAL)) {
+      return;
+    }
+    for (const fila of this.mCOM_DOCUMENTO_TOTAL) {
+      if (fila?.CLASE_RUBRO === 'GRA') {
+        fila.MONTO_RUBRO = montos.gravado;
+      } else if (fila?.CLASE_RUBRO === 'EXE') {
+        fila.MONTO_RUBRO = montos.exento;
+      } else if (fila?.CLASE_RUBRO === 'NSU') {
+        fila.MONTO_RUBRO = montos.noSujeto;
       }
     }
-    fileReader.onerror = (error:any) => {
-      this.notifyFx(error, NotifyType.Error);
-      if (this.fileInput) {
-        this.fileInput.nativeElement.value = '';
-      }
-    }
+    this.montosJsonPendientes = null;
   }
   onFileChangedPDF(event:any) {
     var selectedFile = event.target.files[0];
