@@ -350,7 +350,7 @@ export class ConPartidaComponent extends CBaseComponent implements OnInit {
 			this.confirmaCancelar(() => {
 				this.model = this.modelUpdate;
 				const vIndex = this.models.findIndex(
-					(item: any) => item.CORR_PARTIDA === this.modelUpdate.CORR_PARTIDA
+					(item: ConPartida) => this.partidaRowKey(item) === this.partidaRowKey(this.modelUpdate)
 				);
 				if (vIndex >= 0) {
 					this.models[vIndex] = this.modelUpdate;
@@ -361,7 +361,9 @@ export class ConPartidaComponent extends CBaseComponent implements OnInit {
 			});
 		} else {
 			if (this.banderaMtto === UpdateType.Not_Defined) {
-				this.restaurarFilaGridConsulta((item: any) => item.CORR_PARTIDA === this.modelUpdate.CORR_PARTIDA);
+				this.restaurarFilaGridConsulta(
+					(item: ConPartida) => this.partidaRowKey(item) === this.partidaRowKey(this.modelUpdate)
+				);
 			}
 			this.AsignaStatus(UpdateType.Browse);
 			finalizarCancelacion();
@@ -807,7 +809,7 @@ export class ConPartidaComponent extends CBaseComponent implements OnInit {
 									if (response.Result && response.ErrorCode === 0) {
 										this.model = response.Data;
 										const vIndex = this.models.findIndex(
-											(item: any) => item.CORR_PARTIDA === response.Data.CORR_PARTIDA
+											(item: ConPartida) => this.partidaRowKey(item) === this.partidaRowKey(response.Data)
 										);
 										if (vIndex >= 0) {
 											this.models[vIndex] = response.Data;

@@ -592,9 +592,9 @@ export class BanDocumentoService {
 			{
 				dataField: 'NOMBRE_PARTIDA',
 				label: { text: 'Concepto' },
-				colSpan: 8,
+				colSpan: 6,
 				editorType: 'dxTextArea',
-				editorOptions: { readOnly: true, height: 64 },
+				editorOptions: { readOnly: true, minHeight: 90, },
 			}
 		);
 
