@@ -1,0 +1,95 @@
+.pla-form-unified {
+	display: flex;
+	flex-direction: column;
+	gap: 0;
+}
+
+.pla-form-block {
+	padding: 1rem 0;
+
+	&:first-child {
+		padding-top: 0;
+	}
+
+	&:last-child {
+		padding-bottom: 0;
+	}
+
+	& + .pla-form-block {
+		border-top: 1px solid var(--base-border-color, rgba(128, 128, 128, 0.25));
+	}
+}
+
+.pla-row-top {
+	display: grid;
+	grid-template-columns: 110px minmax(220px, 1fr);
+	gap: 1rem;
+	margin-bottom: 1rem;
+}
+
+.pla-row-two {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(220px, 1fr));
+	gap: 1rem;
+	margin-bottom: 1rem;
+}
+
+.pla-field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.35rem;
+	min-width: 0;
+}
+
+.pla-field-label {
+	font-size: 0.8125rem;
+	font-weight: 500;
+	color: var(--base-text-color-alpha);
+}
+
+.pla-required-mark {
+	color: var(--sguees-brand-primary, var(--accent-color));
+}
+
+.pla-input-centered ::ng-deep .dx-texteditor-input {
+	text-align: center;
+}
+
+.pla-section-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	margin-bottom: 0.85rem;
+}
+
+.pla-section-title {
+	font-size: 0.75rem;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--base-text-color-alpha);
+}
+
+@media (max-width: 768px) {
+	.pla-row-top,
+	.pla-row-two {
+		grid-template-columns: 1fr;
+	}
+}
+
+:host ::ng-deep .dx-scrollbar-horizontal .dx-scrollable-scroll {
+	transition: none;
+}
+
+:host ::ng-deep .sguees-data-grid-mtto .dx-datagrid-rowsview .dx-data-row {
+	cursor: grab;
+
+	& a,
+	& button,
+	& .dx-link,
+	& .dx-button,
+	& [role='button'] {
+		cursor: pointer !important;
+	}
+}
