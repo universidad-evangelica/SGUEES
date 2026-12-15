@@ -1,0 +1,307 @@
+<!-- Contenedor principal del mantenimiento de tipo de planilla. -->
+<div class="sguees-mtto-view">
+<!-- Toolbar: nuevo, guardar y cancelar. -->
+<app-barra-data-mtto
+	[tituloVentana]="tituloVentana"
+	[showRibbon]="true"
+	[showExport]="permitePrint"
+	[isBrowse]="isBrowse()"
+	[isForm]="isForm()"
+	[permiteAdd]="permiteAdd"
+	[showRefresh]="true"
+	[showEstadoToolbar]="false"
+	(consultar)="consultar()"
+	(nuevo)="nuevo()"
+	(guardar)="guardar()"
+	(cancelar)="cancelar()"
+>
+</app-barra-data-mtto>
+
+<!-- Formulario de creación/edición (oculto en browse). -->
+<div class="content-block dx-card responsive-paddings sguees-mtto-form-card" *ngIf="!isBrowse()">
+	<dx-form #fData id="fData" [formData]="model" [showRequiredMark]="false">
+		<dxi-item template="formUnifiedTemplate"></dxi-item>
+		<div *dxTemplate="let data of 'formUnifiedTemplate'" class="pla-form-unified">
+			<!-- Bloque 1: Datos principales y parámetros -->
+			<div class="pla-form-block">
+				<!-- Fila 1: Código, Nombre de la Planilla y Nombre Corto -->
+				<div class="pla-row-top">
+					<div class="pla-field">
+						<label class="pla-field-label">Código</label>
+						<dx-text-box
+							class="pla-input-centered"
+							[value]="model.CORR_TIPO_PLANILLA ? model.CORR_TIPO_PLANILLA.toString() : ''"
+							[readOnly]="true"
+						></dx-text-box>
+					</div>
+
+					<div class="pla-field">
+						<label class="pla-field-label">
+							Nombre de la Planilla <span class="pla-required-mark">*</span>
+						</label>
+						<dx-text-box
+							[(value)]="model.NOMBRE_TIPO_PLANILLA"
+							placeholder="Nombre de la planilla..."
+							[maxLength]="100"
+							[showClearButton]="true"
+							[readOnly]="readOnly"
+						>
+							<dx-validator>
+								<dxi-validation-rule type="required" message="Este campo es obligatorio"></dxi-validation-rule>
+							</dx-validator>
+						</dx-text-box>
+					</div>
+
+					<div class="pla-field">
+						<label class="pla-field-label">Nombre Corto</label>
+						<dx-text-box
+							[(value)]="model.NOMBRE_CORTO"
+							placeholder="Ej. 1RA QUINCENA"
+							[maxLength]="24"
+							[showClearButton]="true"
+							[readOnly]="readOnly"
+						></dx-text-box>
+					</div>
+				</div>
+
+				<!-- Fila 2: Clase, Partida de Provisión, Tabla de Retención, Días Pago y Divisor -->
+				<div class="pla-row-params">
+					<div class="pla-field">
+						<label class="pla-field-label">Clase</label>
+						<!-- Combo de clase de planilla con códigos de V_PLA_TIPO_PLANILLA -->
+						<dx-select-box
+							[dataSource]="mCLASE_PLANILLA"
+							[(value)]="model.CLASE_PLANILLA"
+							valueExpr="Key"
+							displayExpr="Value"
+							placeholder="Seleccione clase..."
+							[searchEnabled]="true"
+							[showClearButton]="true"
+							[readOnly]="readOnly"
+						></dx-select-box>
+					</div>
+
+					<div class="pla-field">
+						<label class="pla-field-label">Partida de Provisión</label>
+						<dx-select-box
+							[dataSource]="mCORR_CLASE_PARTIDA"
+							[value]="model.CORR_CLASE_PARTIDA_PATRONAL"
+							(valueChange)="onClasePartidaChanged($event)"
+							valueExpr="CORR_CLASE_PARTIDA"
+							displayExpr="NOMBRE_CLASE_PARTIDA"
+							placeholder="Seleccione partida..."
+							[searchEnabled]="true"
+							[showClearButton]="true"
+							[readOnly]="readOnly"
+						></dx-select-box>
+					</div>
+
+					<div class="pla-field">
+						<label class="pla-field-label">
+							Tabla de Retención <span class="pla-required-mark">*</span>
+						</label>
+						<dx-select-box
+							[dataSource]="mCORR_TABLA"
+							[value]="model.CORR_TABLA_RETENCION > 0 ? model.CORR_TABLA_RETENCION : null"
+							(valueChange)="onTablaRetencionChanged($event)"
+							valueExpr="CORR_TABLA"
+							displayExpr="NOMBRE_TABLA"
+							placeholder="Seleccione tabla..."
+							[searchEnabled]="true"
+							[showClearButton]="true"
+							[dropDownOptions]="{ width: 'auto', minWidth: 360 }"
+							[wrapItemText]="true"
+							[readOnly]="readOnly"
+						>
+							<dx-validator>
+								<dxi-validation-rule type="required" message="Este campo es obligatorio"></dxi-validation-rule>
+							</dx-validator>
+						</dx-select-box>
+					</div>
+
+					<div class="pla-field">
+						<label class="pla-field-label">
+							Días Pago <span class="pla-required-mark">*</span>
+						</label>
+						<dx-number-box
+							class="pla-input-centered"
+							[(value)]="model.DIAS_PAGO"
+							format="#,##0"
+							[min]="0"
+							[readOnly]="readOnly"
+						>
+							<dx-validator>
+								<dxi-validation-rule type="required" message="Este campo es obligatorio"></dxi-validation-rule>
+							</dx-validator>
+						</dx-number-box>
+					</div>
+
+					<div class="pla-field">
+						<label class="pla-field-label">
+							Divisor <span class="pla-required-mark">*</span>
+						</label>
+						<dx-number-box
+							class="pla-input-centered"
+							[(value)]="model.DIVISOR_SALARIO_MENSUAL"
+							format="#,##0.00"
+							[min]="0"
+							[readOnly]="readOnly"
+						>
+							<dx-validator>
+								<dxi-validation-rule type="required" message="Este campo es obligatorio"></dxi-validation-rule>
+							</dx-validator>
+						</dx-number-box>
+					</div>
+				</div>
+			</div>
+
+			<!-- Bloque 2: Reportes -->
+			<div class="pla-form-block">
+				<div class="pla-section-header">
+					<div class="pla-section-title">
+						<i class="dx-icon-print"></i>
+						<span>REPORTES</span>
+					</div>
+				</div>
+
+				<div class="pla-row-reports">
+					<div class="pla-field">
+						<label class="pla-field-label">Reporte de Planilla</label>
+						<dx-text-box
+							[(value)]="model.NOMBRE_REPORTE_PLANILLA"
+							placeholder="Reporte de planilla..."
+							[maxLength]="50"
+							[showClearButton]="true"
+							[readOnly]="readOnly"
+						></dx-text-box>
+					</div>
+
+					<div class="pla-field">
+						<label class="pla-field-label">Rep. Planilla Alternativo</label>
+						<dx-text-box
+							[(value)]="model.NOMBRE_REPORTE_PLANILLA2"
+							placeholder="Reporte alternativo..."
+							[maxLength]="50"
+							[showClearButton]="true"
+							[readOnly]="readOnly"
+						></dx-text-box>
+					</div>
+
+					<div class="pla-field">
+						<label class="pla-field-label">Reporte de Recibo</label>
+						<dx-text-box
+							[(value)]="model.NOMBRE_REPORTE_RECIBO"
+							placeholder="Ej. Boleta Media Carta..."
+							[maxLength]="50"
+							[showClearButton]="true"
+							[readOnly]="readOnly"
+						></dx-text-box>
+					</div>
+				</div>
+			</div>
+
+			<!-- Bloque 3: Opciones y reglas de cálculo -->
+			<div class="pla-form-block">
+				<div class="pla-section-header">
+					<div class="pla-section-title">
+						<i class="dx-icon-preferences"></i>
+						<span>OPCIONES Y REGLAS DE CÁLCULO</span>
+					</div>
+					<button
+						type="button"
+						class="pla-quick-action"
+						[disabled]="readOnly"
+						(click)="toggleCalculosMensuales()"
+					>
+						Marcar / Desmarcar cálculos mensuales
+					</button>
+				</div>
+
+				<div class="pla-switches-grid">
+					<div class="pla-switch-card">
+						<span class="pla-switch-label">Es planilla de adelanto</span>
+						<dx-switch [(value)]="model.ES_ADELANTO" [readOnly]="readOnly"></dx-switch>
+					</div>
+
+					<div class="pla-switch-card">
+						<span class="pla-switch-label">Usa Turnos</span>
+						<dx-switch [(value)]="model.USA_TURNOS" [readOnly]="readOnly"></dx-switch>
+					</div>
+
+					<div class="pla-switch-card">
+						<span class="pla-switch-label">Incluir Resumen</span>
+						<dx-switch [(value)]="model.INCLUIR_RESUMEN_PAGO" [readOnly]="readOnly"></dx-switch>
+					</div>
+
+					<div class="pla-switch-card">
+						<span class="pla-switch-label">Cálculo Mensual</span>
+						<dx-switch [(value)]="model.CALCULO_MENSUAL" [readOnly]="readOnly"></dx-switch>
+					</div>
+
+					<div class="pla-switch-card">
+						<span class="pla-switch-label">Cálculo Mensual Renta</span>
+						<dx-switch [(value)]="model.CALCULO_MENSUAL_RENTA" [readOnly]="readOnly"></dx-switch>
+					</div>
+
+					<div class="pla-switch-card">
+						<span class="pla-switch-label">Cálculo Mensual Seguro</span>
+						<dx-switch [(value)]="model.CALCULO_MENSUAL_SEGURO_SOCIAL" [readOnly]="readOnly"></dx-switch>
+					</div>
+
+					<div class="pla-switch-card">
+						<span class="pla-switch-label">Cálculo Mensual AFP</span>
+						<dx-switch [(value)]="model.CALCULO_MENSUAL_AFP" [readOnly]="readOnly"></dx-switch>
+					</div>
+				</div>
+			</div>
+		</div>
+	</dx-form>
+</div>
+
+<!-- Grilla del catálogo con acciones de mantenimiento. -->
+<app-data-grid-mtto
+	[isBrowse]="isBrowse()"
+	[models]="models"
+	[columns]="columns"
+	[summary]="summary"
+	[keyExpr]="mttoGridKeyExpr"
+	[columnAutoWidth]="false"
+	[wordWrapEnabled]="false"
+	[pageSize]="mttoPageSize"
+	[allowedPageSizes]="mttoPageSizes"
+	[remoteOperations]="mttoRemoteOperations"
+	[repaintChangesOnly]="false"
+	[nativeToolbar]="true"
+	[unifiedToolbar]="false"
+	[showSearch]="false"
+	[showAdd]="false"
+	[showRefresh]="false"
+	[showExport]="false"
+	[showEstadoToolbar]="false"
+	[focusedRowKey]="gridFocusedRowKey"
+	[permitePrint]="permitePrint"
+	[permiteEditar]="getPermiteEditar"
+	[permiteDele]="getPermiteDele"
+	[responsiveColumnHiding]="false"
+	[columnHidingEnabled]="false"
+	[exportFileName]="'TipoPlanilla'"
+	(rowDblClick)="rowDblClick($event)"
+	(rowRemoving)="rowRemoving($event)"
+	(focusedRowChanged)="focusedRowChanged($event)"
+	(editClick)="onEditClick($event)"
+></app-data-grid-mtto>
+
+</div>
+
+<!-- Overlay de carga durante operaciones asíncronas. -->
+<dx-load-panel
+	#loadPanel
+	shadingColor="rgba(0,0,0,0.4)"
+	[position]="{ my: 'center', at: 'center', of: '#LoadPanel' }"
+	[(visible)]="loadingVisible"
+	[showIndicator]="true"
+	[showPane]="true"
+	[shading]="true"
+	(onShown)="(loadingVisible)"
+>
+</dx-load-panel>

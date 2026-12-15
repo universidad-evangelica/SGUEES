@@ -61,6 +61,14 @@ namespace sguees.Controllers
 			return resultado.ErrorCode == 0 ? Ok(resultado) : BadRequest(resultado);
 		}
 
+		[HttpGet("GetCORR_CLASE_PARTIDA_PLA_TIPO_PLANILLA")]
+		[Authorize(Policy = "/pla-tipo-planilla|R")]
+		public async Task<CResult> GetCORR_CLASE_PARTIDA_PLA_TIPO_PLANILLA([FromQuery] CON_CLASE_PARTIDAParam Data)
+		{
+			Data.CORR_EMPRESA = int.Parse(User.Claims.ToList().SingleOrDefault(e => e.Type == "CORR_EMPRESA").Value);
+			return await _service.GetAllAsync(Data);
+		}
+
 		[HttpGet("GetCORR_CLASE_PARTIDA_BAN_TIPO_MOVI_BANCARIO")]
 		[Authorize(Policy = "/ban-tipo-movi-bancario|R")]
 		public async Task<CResult> GetCORR_CLASE_PARTIDA_BAN_TIPO_MOVI_BANCARIO([FromQuery] CON_CLASE_PARTIDAParam Data)

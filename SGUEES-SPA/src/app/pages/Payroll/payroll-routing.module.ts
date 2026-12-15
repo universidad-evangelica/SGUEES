@@ -5,6 +5,8 @@ import { AuthGuardService } from 'src/app/shared/services/auth.service';
 import { AppCanDeactivateGuard } from 'src/app/app-candeactivate.guard';
 import { PlaNivelAcademicoComponent } from './pla-nivel-academico/pla-nivel-academico.component';
 import { PlaTipoPuestoComponent } from './pla-tipo-puesto/pla-tipo-puesto.component';
+import { PlaTipoPlanillaComponent } from './pla-tipo-planilla/pla-tipo-planilla.component';
+import { PlaTablaRentaComponent } from './pla-tabla-renta/pla-tabla-renta.component';
 import { PlaTipoDocumentoAdjuntoComponent } from './pla-tipo-documento-adjunto/pla-tipo-documento-adjunto.component';
 import { PlaPuestoComponent } from './pla-puesto/pla-puesto.component';
 import { PlaAfpComponent } from './pla-afp/pla-afp.component';
@@ -26,6 +28,22 @@ const routes: Routes = [
     canActivate: [ AuthGuardService ],
     canDeactivate: [ AppCanDeactivateGuard ],
     loadChildren: () => import('./pla-tipo-puesto/pla-tipo-puesto.module').then(m => m.PlaTipoPuestoModule)
+  },
+  {
+    path: 'pla-tipo-planilla',
+    component: PlaTipoPlanillaComponent,
+    data: { titulo: 'Tipo de Planilla' },
+    canActivate: [ AuthGuardService ],
+    canDeactivate: [ AppCanDeactivateGuard ],
+    loadChildren: () => import('./pla-tipo-planilla/pla-tipo-planilla.module').then(m => m.PlaTipoPlanillaModule)
+  },
+  {
+    path: 'pla-tabla-renta',
+    component: PlaTablaRentaComponent,
+    data: { titulo: 'Tablas de Renta' },
+    canActivate: [ AuthGuardService ],
+    canDeactivate: [ AppCanDeactivateGuard ],
+    loadChildren: () => import('./pla-tabla-renta/pla-tabla-renta.module').then(m => m.PlaTablaRentaModule)
   },
   {
     path: 'pla-tipo-documento-adjunto',

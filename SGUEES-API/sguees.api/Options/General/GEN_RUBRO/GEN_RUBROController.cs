@@ -105,5 +105,18 @@ namespace sguees.Controllers
 			Data.CORR_EMPRESA = int.Parse(User.Claims.ToList().SingleOrDefault(e => e.Type == "CORR_EMPRESA").Value);
 			return await _service.GetLookUpAsync(Data);
 		}
+
+		/// <summary>
+		/// Lookup de rubro para pla-tabla-renta.
+		/// SPA: getLookUp('PLA_TABLA_RENTA', 'GEN_RUBRO', 'GetCORR_RUBRO', ...).
+		/// </summary>
+		[HttpGet("GetCORR_RUBRO_PLA_TABLA_RENTA")]
+		[Authorize(Policy = "/pla-tabla-renta|R")]
+		public async Task<CResult> GetCORR_RUBRO_PLA_TABLA_RENTA([FromQuery] GEN_RUBROParam Data)
+		{
+			Data.CORR_EMPRESA = int.Parse(User.Claims.ToList().SingleOrDefault(e => e.Type == "CORR_EMPRESA").Value);
+			Data.OPCION_CONSULTA = 0;
+			return await _service.GetLookUpAsync(Data);
+		}
 	}
 }

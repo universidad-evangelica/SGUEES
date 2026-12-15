@@ -1,0 +1,165 @@
+/* Contenedor unificado del formulario de Tipo de Planilla */
+.pla-form-unified {
+	display: flex;
+	flex-direction: column;
+	gap: 0;
+}
+
+.pla-form-block {
+	padding: 1rem 0;
+
+	&:first-child {
+		padding-top: 0;
+	}
+
+	&:last-child {
+		padding-bottom: 0;
+	}
+
+	& + .pla-form-block {
+		border-top: 1px solid var(--base-border-color, rgba(128, 128, 128, 0.25));
+	}
+}
+
+/* Filas responsivas de Bloques 1 y 2 */
+.pla-row-top {
+	display: grid;
+	grid-template-columns: 110px minmax(260px, 1fr) minmax(200px, 0.75fr);
+	gap: 1rem;
+	margin-bottom: 1rem;
+}
+
+.pla-row-params {
+	display: grid;
+	grid-template-columns: 1fr 1.25fr 1.25fr 100px 100px;
+	gap: 1rem;
+}
+
+.pla-row-reports {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 1rem;
+}
+
+.pla-field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.35rem;
+	min-width: 0;
+}
+
+.pla-field-label {
+	font-size: 0.8125rem;
+	font-weight: 500;
+	color: var(--base-text-color-alpha);
+}
+
+.pla-required-mark {
+	color: var(--sguees-brand-primary, var(--accent-color));
+}
+
+.pla-input-centered ::ng-deep .dx-texteditor-input {
+	text-align: center;
+}
+
+/* Cabeceras de sección */
+.pla-section-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	margin-bottom: 0.85rem;
+	flex-wrap: wrap;
+}
+
+.pla-section-title {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	font-size: 0.75rem;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--base-text-color-alpha);
+
+	i {
+		font-size: 0.95rem;
+	}
+}
+
+.pla-quick-action {
+	background: none;
+	border: none;
+	padding: 0;
+	font-size: 0.8125rem;
+	font-weight: 500;
+	color: var(--sguees-brand-primary, var(--accent-color));
+	cursor: pointer;
+
+	&:hover {
+		text-decoration: underline;
+	}
+}
+
+/* Grilla de tarjetas con switches (Bloque 3) */
+.pla-switches-grid {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 0.75rem 1rem;
+}
+
+.pla-switch-card {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	padding: 0.65rem 0.9rem;
+	border: 1px solid var(--base-border-color, rgba(128, 128, 128, 0.25));
+	border-radius: 8px;
+	background-color: var(--base-bg);
+	min-width: 0;
+}
+
+.pla-switch-label {
+	font-size: 0.8125rem;
+	color: var(--sguees-text-primary, var(--base-text-color));
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* Responsividad para pantallas medianas y pequeñas */
+@media (max-width: 1100px) {
+	.pla-row-params {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+
+	.pla-switches-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (max-width: 768px) {
+	.pla-row-top,
+	.pla-row-params,
+	.pla-row-reports,
+	.pla-switches-grid {
+		grid-template-columns: 1fr;
+	}
+}
+
+:host ::ng-deep .dx-scrollbar-horizontal .dx-scrollable-scroll {
+	transition: none;
+}
+
+:host ::ng-deep .sguees-data-grid-mtto .dx-datagrid-rowsview .dx-data-row {
+	cursor: grab;
+
+	& a,
+	& button,
+	& .dx-link,
+	& .dx-button,
+	& [role='button'] {
+		cursor: pointer !important;
+	}
+}
