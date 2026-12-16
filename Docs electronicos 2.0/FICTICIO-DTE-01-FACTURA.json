@@ -1,0 +1,128 @@
+{
+  "identificacion": {
+    "version": 2,
+    "ambiente": "00",
+    "tipoDte": "01",
+    "numeroControl": "DTE-01-S001P001-000000000000101",
+    "codigoGeneracion": "A1B2C3D4-E5F6-4789-ABCD-0123456789AB",
+    "tipoModelo": 1,
+    "tipoOperacion": 1,
+    "tipoContingencia": null,
+    "motivoContin": null,
+    "fecEmi": "2026-12-14",
+    "horEmi": "10:15:00",
+    "tipoMoneda": "USD"
+  },
+  "documentoRelacionado": null,
+  "emisor": {
+    "nit": "06149999001001",
+    "nrc": "100001",
+    "nombre": "FERRETERIA EL TORNILLO FICTICIO, S.A. DE C.V.",
+    "codActividad": "47522",
+    "descActividad": "Venta ficticia de articulos de ferreteria",
+    "nombreComercial": "EL TORNILLO FICTICIO",
+    "direccion": {
+      "departamento": "06",
+      "municipio": "14",
+      "distrito": "23",
+      "complemento": "CALLE IMAGINARIA 101, LOCAL 2, SAN SALVADOR"
+    },
+    "telefono": "2222-0101",
+    "correo": "facturas@eltornilloficticio.example",
+    "codEstable": "S001",
+    "codPuntoVenta": "P001"
+  },
+  "receptor": {
+    "tipoDocumento": "36",
+    "numDocumento": "06148888001002",
+    "nrc": null,
+    "nombre": "COLEGIO IMAGINARIO LOS PINOS",
+    "codActividad": "85220",
+    "descActividad": "Ensenanza ficticia de secundaria",
+    "direccion": {
+      "departamento": "06",
+      "municipio": "14",
+      "distrito": "23",
+      "complemento": "AVENIDA DE PRUEBA 25, COLONIA LOS PINOS"
+    },
+    "telefono": "2222-0102",
+    "correo": "compras@lospinosficticio.example"
+  },
+  "otrosDocumentos": null,
+  "ventaTercero": null,
+  "cuerpoDocumento": [
+    {
+      "numItem": 1,
+      "tipoItem": 1,
+      "numeroDocumento": null,
+      "cantidad": 1,
+      "codigo": "FT-101",
+      "codTributo": null,
+      "uniMedida": 59,
+      "descripcion": "CANDADO FICTICIO DE ACERO 40 MM",
+      "precioUni": 56.5,
+      "montoDescu": 0,
+      "ventaNoSuj": 0,
+      "ventaExenta": 0,
+      "ventaGravada": 56.5,
+      "tributos": null,
+      "psv": 0,
+      "noGravado": 0,
+      "ivaItem": 6.5
+    },
+    {
+      "numItem": 2,
+      "tipoItem": 1,
+      "numeroDocumento": null,
+      "cantidad": 2,
+      "codigo": "FT-202",
+      "codTributo": null,
+      "uniMedida": 59,
+      "descripcion": "JUEGO FICTICIO DE DESTORNILLADORES",
+      "precioUni": 22.6,
+      "montoDescu": 0,
+      "ventaNoSuj": 0,
+      "ventaExenta": 0,
+      "ventaGravada": 45.2,
+      "tributos": null,
+      "psv": 0,
+      "noGravado": 0,
+      "ivaItem": 5.2
+    }
+  ],
+  "resumen": {
+    "totalNoSuj": 0,
+    "totalExenta": 0,
+    "totalGravada": 101.7,
+    "subTotalVentas": 101.7,
+    "descuNoSuj": 0,
+    "descuExenta": 0,
+    "descuGravada": 0,
+    "porcentajeDescuento": 0,
+    "totalDescu": 0,
+    "tributos": null,
+    "subTotal": 101.7,
+    "ivaRete": 0,
+    "montoTotalOperacion": 101.7,
+    "totalNoGravado": 0,
+    "totalPagar": 101.7,
+    "totalLetras": "CIENTO UNO 70/100 DOLARES",
+    "totalIva": 11.7,
+    "saldoFavor": 0,
+    "condicionOperacion": 1,
+    "pagos": [
+      {
+        "codigo": "01",
+        "montoPago": 101.7,
+        "referencia": null,
+        "plazo": null,
+        "periodo": null
+      }
+    ],
+    "numPagoElectronico": null,
+    "observaciones": "Documento ficticio de prueba. Factura de consumidor final."
+  },
+  "apendice": null,
+  "firmaElectronica": "FIRMA-FICTICIA-DTE-01",
+  "selloRecibido": "2026FICTICIO01SELLO0000000000000000000001"
+}
