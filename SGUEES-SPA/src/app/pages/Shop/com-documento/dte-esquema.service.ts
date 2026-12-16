@@ -17,7 +17,10 @@ export class DteEsquemaService {
 	private readonly validadores: Record<string, ValidateFunction>;
 
 	constructor() {
-		const ajv = new Ajv({ allErrors: true, strict: false });
+		// multipleOfPrecision: el esquema pide múltiplos de 0.01 y de 1e-8.
+		// JSON.parse guarda 149.95 como 149.94999999999999 y Ajv lo rechaza.
+		// La tolerancia 1e-4 cubre ese error de lectura y sigue rechazando un centavo o un noveno decimal.
+		const ajv = new Ajv({ allErrors: true, strict: false, multipleOfPrecision: 4 });
 		addFormats(ajv);
 		this.validadores = {
 			'01': ajv.compile(esquemaFactura),

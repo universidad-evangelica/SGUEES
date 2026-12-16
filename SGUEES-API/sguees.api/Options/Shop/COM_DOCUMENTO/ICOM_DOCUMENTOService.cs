@@ -9,6 +9,7 @@ namespace eadmindevprojectmanagement.Services
 		Task<CResult> GetAllAsync(COM_DOCUMENTOParam xWhere);
 		Task<CResult> GetAsync(COM_DOCUMENTOParam xWhere);
 		Task<CResult> CreateAsync(COM_DOCUMENTOTable Data, string vLOGIN_SISTEMA, string vESTACION);
+		Task<CResult> CrearProveedorMinimoAsync(COM_DOCUMENTO_PROVEEDOR_DTE Data, int corrEmpresa, string vLOGIN_SISTEMA, string vESTACION);
 		Task<CResult> UpdateAsync(COM_DOCUMENTOTable Data, string vLOGIN_SISTEMA, string vESTACION);
 		Task<CResult> DeleteAsync(COM_DOCUMENTOTable Data, string vLOGIN_SISTEMA, string vESTACION);
 		Task<CResult> AplicarAsync(COM_DOCUMENTOTable Data);

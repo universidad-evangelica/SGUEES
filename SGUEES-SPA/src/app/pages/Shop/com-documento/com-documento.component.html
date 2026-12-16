@@ -701,14 +701,14 @@
 </dx-load-panel>
 <dx-popup
   [position]="'top'"
-  [width]="'95%'"
-  [height]="'95%'"
+  [width]="960"
+  [height]="680"
   [showTitle]="true"
-  title="Documentos Electrónicos"
+  title="Agregar documento electrónico"
   [dragEnabled]="false"
   [closeOnOutsideClick]="false"
   [showCloseButton]="false"
-  [shading]="false"
+  [shading]="true"
   [(visible)]="popupVisibleJson"
   class="popout"
 >
@@ -751,111 +751,58 @@
   >
   </dxi-popup-toolbar-item>
 <div *dxTemplate="let data of 'content'">
-  <div>
-    <div class="col col-sm-10 col-lg-9 offset-sm-1 offset-lg-0">
-      <dx-button [text]="'Subir JSON'" [icon]="'file'" id="button" class="myButton4" type="default" stylingMode="contained" (click)="fileInput.click()">
+  <div class="dte-modal">
+    <div class="dte-gasto">
+      <div class="dte-gasto-titulo">Tipo de gasto <span class="dte-obligatorio">Obligatorio</span></div>
+      <div class="dte-gasto-ayuda">Sin este dato el cálculo de rubros no incluye los impuestos del gasto.</div>
+      <app-data-lookup
+        [model]="mCORR_TIPO_GASTO"
+        [(value)]="tipoGastoJson"
+        [valueExpr]="'CORR_TIPO_GASTO'"
+        [displayExpr]="'NOMBRE_TIPO_GASTO'"
+        [lookupColumns]="tipoGastoLookupColumns"
+      >
+      </app-data-lookup>
+    </div>
+    <div class="dte-acciones">
+      <dx-button [text]="'Subir JSON'" [icon]="'file'" class="myButton4" type="default" stylingMode="contained" (click)="fileInput.click()">
       </dx-button>
-      <dx-button [text]="'Subir PDF'" [icon]="'pdffile'" id="button" class="myButton4 myButtonSpace" type="default" stylingMode="contained" (click)="fileInputPDF.click()" routerLinkActive="router-link-active">
+      <dx-button [text]="'Subir PDF'" [icon]="'pdffile'" class="myButton4 myButtonSpace" type="default" stylingMode="contained" (click)="fileInputPDF.click()">
       </dx-button>
-      <dx-button [text]="'Vista Previa'" [icon]="'pdffile'" id="button" class="myButton4 myButtonSpace" type="default" stylingMode="contained" (onClick)="MostrarVistaPreviaModal()" >
+      <dx-button [text]="'Vista Previa'" [icon]="'pdffile'" class="myButton4 myButtonSpace" type="default" stylingMode="contained" (onClick)="MostrarVistaPreviaModal()">
       </dx-button>
     </div>
+    <article class="dte-card" *ngIf="tarjetaDte">
+      <header class="dte-card-cabecera">
+        <div>
+          <span class="dte-card-tipo">{{ tarjetaDte.tipo }}</span>
+          <h3>{{ tarjetaDte.emisor }}</h3>
+          <p>NIT {{ tarjetaDte.nit }} · NRC {{ tarjetaDte.nrc }}</p>
+        </div>
+        <div class="dte-card-total">
+          <span>Total a pagar</span>
+          <strong>{{ tarjetaDte.total }}</strong>
+        </div>
+      </header>
+      <div class="dte-card-montos">
+        <div><span>Gravado</span><strong>{{ tarjetaDte.gravado }}</strong></div>
+        <div><span>IVA</span><strong>{{ tarjetaDte.iva }}</strong></div>
+        <div><span>Exento</span><strong>{{ tarjetaDte.exento }}</strong></div>
+        <div><span>Líneas</span><strong>{{ tarjetaDte.lineas }}</strong></div>
+      </div>
+      <dl class="dte-card-datos">
+        <div><dt>Fecha</dt><dd>{{ tarjetaDte.fecha }}</dd></div>
+        <div><dt>Condición</dt><dd>{{ tarjetaDte.condicion }}</dd></div>
+        <div><dt>Número de control</dt><dd>{{ tarjetaDte.numeroControl }}</dd></div>
+        <div><dt>Código de generación</dt><dd>{{ tarjetaDte.codigoGeneracion }}</dd></div>
+        <div class="dte-card-ancho"><dt>Sello de recepción</dt><dd>{{ tarjetaDte.sello }}</dd></div>
+      </dl>
+      <p class="dte-card-nota">Un documento admite un solo JSON. Al guardar, los rubros se calculan con el tipo de gasto elegido.</p>
+    </article>
+    <div class="dte-vacio" *ngIf="!tarjetaDte">
+      Suba un JSON. El documento solo admite un archivo y aquí se mostrará su detalle.
+    </div>
   </div>
-  <dx-data-grid
-    #dataComJson
-    [dataSource]="mCOM_JSON"
-    [columnAutoWidth]="false"
-    [showBorders]="true"
-    [showColumnLines]="true"
-    [showRowLines]="true"
-    [rowAlternationEnabled]="true"
-    [hoverStateEnabled]="true"
-    [allowColumnResizing]="true"
-    [columnResizingMode]="'widget'"
-    [focusedRowEnabled]="true"
-    [keyExpr]="['CODIGO_GENERACION', 'NUMERO_CONTROL', 'SELLO_RECEPCION']"
-    [width]="'100%'"
-    [height]="'95%'"
-    [scrolling]="{ mode: 'virtual', useNative: true }"
-    (onFocusedRowChanged)="focusedRowChangedComJson($event)"
-    (onRowDblClick)="gDataComJsonDocRowDblClick($event)"
-  >
-
-    <dxo-editing
-      [mode]="'row'"
-      [refreshMode]="'reshape'"
-      [allowUpdating]="false"
-      [useIcons]="true"
-    >
-    </dxo-editing>
-    <dxo-filter-row
-      [visible]="true"
-      [applyFilter]="'auto'"
-    ></dxo-filter-row>
-    <dxo-load-panel [enabled]="false"></dxo-load-panel>
-    <dxi-column
-      dataField="ANIO_PERIODO"
-      caption="Año"
-      [width]="100"
-      groupIndex="0"
-    ></dxi-column>
-    <dxi-column
-      dataField="MES_PERIODO"
-      caption="Mes"
-      [width]="100"
-      groupIndex="1"
-    ></dxi-column>
-    <dxi-column
-      dataField="CORR_DOCUMENTO"
-      caption="Id. Documento"
-      [width]="100"
-      [visible]="false"
-    ></dxi-column>
-    <dxi-column
-      dataField="FECHA_DOCUMENTO"
-      caption="Fecha Documento"
-      [width]="130"
-      [dataType]="'date'"
-      [format]="'dd/MM/yyyy'"
-    ></dxi-column>
-    <dxi-column
-      dataField="NOMBRE_TIPO_DTE"
-      caption="Tipo DTE"
-      [width]="150"
-    ></dxi-column>
-    <dxi-column
-      dataField="NOMBRE_PROVEEDOR"
-      caption="Proveedor"
-      [width]="250"
-    ></dxi-column>
-    <dxi-column
-      dataField="CODIGO_GENERACION"
-      caption="Código Generación"
-      [width]="280"
-    ></dxi-column>
-    <dxi-column
-      dataField="NUMERO_CONTROL"
-      caption="Número Control"
-      [width]="260"
-    ></dxi-column>
-    <dxi-column
-      dataField="SELLO_RECEPCION"
-      caption="Sello Recepción"
-      [width]="340"
-    ></dxi-column>
-    <dxi-column
-      dataField="TOTAL_DOCUMENTO"
-      caption="Total Documento"
-      [width]="80"
-    ></dxi-column>
-
-    <dxi-column dataField="USUARIO_CREA" caption="Usuario Crea" [width]="150"></dxi-column>
-    <dxi-column dataField="FECHA_CREA" caption="Fecha Crea" [width]="125" dataType="datetime" format="dd/MM/yyyy HH:mm"></dxi-column>
-    <dxi-column dataField="ESTACION_CREA" caption="Estacion Crea" [width]="150"></dxi-column>
-    <dxi-column dataField="USUARIO_ACTU" caption="Usuario Actu" [width]="150"></dxi-column>
-    <dxi-column dataField="FECHA_ACTU" caption="Fecha Actu" [width]="125" dataType="datetime" format="dd/MM/yyyy HH:mm"></dxi-column>
-    <dxi-column dataField="ESTACION_ACTU" caption="Estacion Actu" [width]="150"></dxi-column>
-  </dx-data-grid>
 </div>
 </dx-popup>
 <dx-popup
@@ -1212,6 +1159,34 @@
         >
         </dx-button>
       </div>
+    </div>
+  </div>
+</dx-popup>
+<dx-popup
+  [width]="560"
+  [height]="280"
+  [showTitle]="true"
+  title="Actividad del proveedor"
+  [dragEnabled]="false"
+  [closeOnOutsideClick]="false"
+  [showCloseButton]="true"
+  [(visible)]="popupActividadProveedor"
+>
+  <div *dxTemplate="let data of 'content'">
+    <p>
+      El código {{ emisorProveedorPendiente?.codActividad || 'del emisor' }} no está en el catálogo.
+      Elija la actividad para crear a {{ emisorProveedorPendiente?.nombre }}.
+    </p>
+    <app-data-lookup
+      [model]="mACTIVIDAD_ECONOMICA"
+      [(value)]="actividadProveedorSeleccionada"
+      [valueExpr]="'CORR_ACTIVIDAD_ECONOMICA'"
+      [displayExpr]="'NOMBRE_ACTIVIDAD_ECONOMICA'"
+      [lookupColumns]="actividadLookupColumns"
+    >
+    </app-data-lookup>
+    <div class="form-group row text-right footer">
+      <dx-button text="Crear proveedor" type="success" stylingMode="contained" icon="save" (onClick)="confirmarActividadProveedor()"></dx-button>
     </div>
   </div>
 </dx-popup>

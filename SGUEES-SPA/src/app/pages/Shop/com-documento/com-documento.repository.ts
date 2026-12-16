@@ -22,6 +22,10 @@ export class ComDocumentoRepository {
 		return this.objData.Post(model, this.xController, '', environment.UrlCOMPRASAPI);
 	}
 
+	crearProveedorMinimo(model: any): Observable<IResult> {
+		return this.objData.Post(model, this.xController, 'CrearProveedorMinimo', environment.UrlCOMPRASAPI);
+	}
+
 	update(model: any, xWhere: IParam[]): Observable<IResult> {
 		return this.objData.Put(model, this.xController, '', xWhere, environment.UrlCOMPRASAPI);
 	}

@@ -63,6 +63,17 @@ namespace eadmindevprojectmanagement.Controllers
 			}
 		}
 
+		[HttpPost("CrearProveedorMinimo")]
+		[Authorize(Policy = "/com-documento|C")]
+		public async Task<IActionResult> CrearProveedorMinimo(COM_DOCUMENTO_PROVEEDOR_DTE Data)
+		{
+			var empresa = int.Parse(User.Claims.ToList().SingleOrDefault(e => e.Type == "CORR_EMPRESA").Value);
+			var usuario = User.Claims.ToList().SingleOrDefault(e => e.Type == ClaimTypes.NameIdentifier)?.Value ?? string.Empty;
+			var estacion = ClientInfoHelper.GetClientStation(HttpContext);
+			var resultado = await _service.CrearProveedorMinimoAsync(Data, empresa, usuario, estacion);
+			return resultado.Result && resultado.ErrorCode == 0 ? StatusCode(201, resultado) : BadRequest(resultado);
+		}
+
 		[HttpPut]
 		[Authorize(Policy = "/com-documento|U")]
 		public async Task<IActionResult> Put(COM_DOCUMENTOTable Data)

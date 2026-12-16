@@ -12,7 +12,6 @@ import { ComDocumento } from './models/com-documento';
 import { ComDocumentoService } from './com-documento.service';
 import { IParam } from 'src/app/FxAPI/IParam';
 import { custom } from 'devextreme/ui/dialog';
-import { DxDataGridComponent } from 'devextreme-angular/ui/data-grid';
 import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
 import { ComDocumentoCr } from './models/com-documento-cr';
 import { ComDocumentoAnularCr } from './models/com-documento-anular-cr';
@@ -26,8 +25,6 @@ import { DteEsquemaService } from './dte-esquema.service';
 })
 
 export class ComDocumentoComponent extends CBaseComponent implements OnInit {
-  @ViewChild('dataComJson', { static: false })
-  dataComJson!: DxDataGridComponent;
   @ViewChild('fileInput') fileInput!: ElementRef
   @ViewChild('fileInput') fileInputPDF!: ElementRef
 
@@ -116,11 +113,29 @@ export class ComDocumentoComponent extends CBaseComponent implements OnInit {
   ];
   proveedorLookupColumns = [
     { dataField: 'CODIGO_PROVEEDOR', caption: 'Código', width: 120 },
+    { dataField: 'NUMERO_NIT', caption: 'NIT', width: 150 },
     { dataField: 'NOMBRE_PROVEEDOR', caption: 'Nombre', width: 360 },
   ];
   posicionCarga: any = { my: 'center', at: 'center', of: window };
   private totalesPreviewToken = 0;
-  private montosJsonPendientes: { gravado: number; exento: number; noSujeto: number } | null = null;
+  private montosJsonBase: { gravadoIncluido: number; gravadoSinIva: number; exento: number; noSujeto: number } | null = null;
+  private montosJsonParaGuardar: { corrGravado: number; montoGravado: number; corrExento: number; exento: number; corrNoSujeto: number; noSujeto: number } | null = null;
+  popupActividadProveedor = false;
+  actividadProveedorSeleccionada = 0;
+  emisorProveedorPendiente: any = null;
+  resumenDteActual: any = null;
+  mACTIVIDAD_ECONOMICA: any[] = [];
+  actividadLookupColumns = [
+    { dataField: 'CODIGO_ACTIVIDAD_ECONOMICA', caption: 'Código', width: 90 },
+    { dataField: 'NOMBRE_ACTIVIDAD_ECONOMICA', caption: 'Actividad', width: 320 },
+  ];
+  tipoGastoLookupColumns = [
+    { dataField: 'NOMBRE_TIPO_GASTO', caption: 'Tipo de gasto', width: 280 },
+    { dataField: 'CUENTA_CONTABLE', caption: 'Cuenta', width: 140 },
+    { dataField: 'NOMBRE_CUENTA', caption: 'Nombre', width: 260 },
+  ];
+  tipoGastoJson = 0;
+  tarjetaDte: any = null;
   // #endregion
 	constructor(
 		public override appInfoService: AppInfoService,
@@ -474,6 +489,9 @@ export class ComDocumentoComponent extends CBaseComponent implements OnInit {
 	}
 
   override nuevo(): void {
+    this.montosJsonBase = null;
+    this.montosJsonParaGuardar = null;
+    this.resumenDteActual = null;
     super.nuevo();
     this.consultarCOM_DOCUMENTO_TOTAL();
     this.consultarCOM_DOCUMENTO_DETA_DOC();
@@ -485,6 +503,9 @@ export class ComDocumentoComponent extends CBaseComponent implements OnInit {
   }
 
   override editarClick(e: any): void {
+    this.montosJsonBase = null;
+    this.montosJsonParaGuardar = null;
+    this.resumenDteActual = null;
     this.model=e.row.data;
     super.editarClick(e);
     this.consultarCOM_DOCUMENTO_TOTAL();
@@ -585,26 +606,30 @@ export class ComDocumentoComponent extends CBaseComponent implements OnInit {
 					next: (response: any) => {
 						if (response.Result && response.ErrorCode === 0 && response.Data) {
 							this.sincronizarFilaGuardada(response.Data);
-              if (xTieneDetalle) {
-                this.AsignaStatus(UpdateType.Update);
-								data.CORR_DOCUMENTO = response.Data.CORR_DOCUMENTO;
-								xTieneDetalle(data);
-							} else {
-                this.AsignaStatus(UpdateType.Update);
-								this.notifyFx('Registro creado con exito!', NotifyType.Success);
-                this.refrescarBotones();
-                this.consultarCOM_DOCUMENTO_TOTAL();
-                this.consultarCOM_DOCUMENTO_DETA_DOC();
-                this.consultarCOM_DOCUMENTO_CR();
-							}
+              this.persistirMontosJson(response.Data, () => {
+                if (xTieneDetalle) {
+                  this.AsignaStatus(UpdateType.Update);
+                  data.CORR_DOCUMENTO = response.Data.CORR_DOCUMENTO;
+                  xTieneDetalle(data);
+                } else {
+                  this.AsignaStatus(UpdateType.Update);
+                  this.notifyFx('Registro creado con exito!', NotifyType.Success);
+                  this.refrescarBotones();
+                  this.consultarCOM_DOCUMENTO_TOTAL();
+                  this.consultarCOM_DOCUMENTO_DETA_DOC();
+                  this.consultarCOM_DOCUMENTO_CR();
+                }
+                this.loadingVisible = false;
+              });
 						} else if (response.Result && response.ErrorCode === 0) {
 							this.notifyFx('El documento se guardó, pero no se pudo volver a cargar.', NotifyType.Error);
 							xTieneDetalle?.(null);
+              this.loadingVisible = false;
 						} else {
 							this.notifyFx(response.ErrorMessage, NotifyType.Error);
 							xTieneDetalle?.(null);
+              this.loadingVisible = false;
 						}
-						this.loadingVisible = false;
 					},
 					error: (error: any) => {
 						this.notifyFx(error, NotifyType.Error);
@@ -656,11 +681,14 @@ export class ComDocumentoComponent extends CBaseComponent implements OnInit {
 						if (response.Result && response.ErrorCode === 0 && response.Data) {
               this.sincronizarFilaGuardada(response.Data);
               this.AsignaStatus(UpdateType.Update);
-              this.consultarCOM_DOCUMENTO_TOTAL();
+              this.persistirMontosJson(response.Data, () => {
+                this.consultarCOM_DOCUMENTO_TOTAL();
+                this.loadingVisible = false;
+              });
 						} else {
 							this.notifyFx(response.ErrorMessage, NotifyType.Error);
+              this.loadingVisible = false;
 						}
-						this.loadingVisible = false;
 					},
 					error: (error: any) => {
 						this.notifyFx(error, NotifyType.Error);
@@ -1601,19 +1629,28 @@ export class ComDocumentoComponent extends CBaseComponent implements OnInit {
       });
   }
   MostrarDocumentosElectronicos() {
+    this.tarjetaDte = null;
+    this.mCOM_JSON_SELECCIONADO = null;
+    this.tipoGastoJson = Number(this.model?.CORR_TIPO_GASTO ?? 0);
     this.popupVisibleJson = true;
-    this.consultarCOM_JSON();
   }
 
   guardarDocPopup() {
     const fila = this.mCOM_JSON_SELECCIONADO;
+    if (!(Number(this.tipoGastoJson) > 0)) {
+      this.notifyFx('Seleccione el tipo de gasto. Es obligatorio para calcular los rubros del documento.', NotifyType.Warning);
+      return;
+    }
     if (!fila?.DTE) {
-      this.notifyFx('Seleccione un JSON validado de consumidor final (01) o crédito fiscal (03).', NotifyType.Warning);
+      this.notifyFx('Suba un JSON de consumidor final (01) o crédito fiscal (03).', NotifyType.Warning);
       return;
     }
     if (this.banderaMtto !== UpdateType.Add) {
       this.nuevo();
     }
+    const gasto = (this.mCORR_TIPO_GASTO ?? []).find((item: any) => Number(item?.CORR_TIPO_GASTO) === Number(this.tipoGastoJson));
+    this.model.CORR_TIPO_GASTO = Number(this.tipoGastoJson);
+    this.model.NOMBRE_TIPO_GASTO = gasto?.NOMBRE_TIPO_GASTO ?? '';
     this.aplicarDteAlFormulario(fila);
     this.popupVisibleJson = false;
     this.btnDocumentosElectronicos = '';
@@ -1623,15 +1660,6 @@ export class ComDocumentoComponent extends CBaseComponent implements OnInit {
   hideDocPopup() {
     this.popupVisibleJson = false;
   }
-
-  focusedRowChangedComJson(e: any) {
-    if (this.dataComJson.focusedRowIndex >= 0 && e.row?.rowType === 'data') {
-      this.mCOM_JSON_SELECCIONADO = e.row.data;
-    } else {
-      this.mCOM_JSON_SELECCIONADO = null;
-    }
-  }
-
 
   onFileChanged(event: any) {
     const archivo = event?.target?.files?.[0] as File | undefined;
@@ -1657,7 +1685,7 @@ export class ComDocumentoComponent extends CBaseComponent implements OnInit {
           return;
         }
         this.mostrarJsonEnGrid(dte, resultado.tipoDte);
-        this.notifyFx(`${resultado.nombreTipo} leído. Revise la fila y pulse Aceptar.`, NotifyType.Success);
+        this.notifyFx(`${resultado.nombreTipo} leído. Elija el tipo de gasto y pulse Aceptar.`, NotifyType.Success);
       } catch (error: any) {
         this.notifyFx(error?.message || 'No se pudo validar el JSON.', NotifyType.Error);
       } finally {
@@ -1693,12 +1721,30 @@ export class ComDocumentoComponent extends CBaseComponent implements OnInit {
       NOMBRE_TIPO_DTE: tipoDte === '03' ? 'Crédito fiscal' : 'Consumidor final',
       DTE: dte,
     };
-    const actuales = Array.isArray(this.mCOM_JSON) ? this.mCOM_JSON : [];
-    this.mCOM_JSON = [
-      fila,
-      ...actuales.filter((item: any) => item?.CODIGO_GENERACION !== fila.CODIGO_GENERACION || !item?.DTE),
-    ];
+    const resumen = dte?.resumen ?? {};
+    const emisor = dte?.emisor ?? {};
+    const operacion = Number(resumen.condicionOperacion ?? 0);
+    this.tarjetaDte = {
+      tipo: fila.NOMBRE_TIPO_DTE,
+      fecha: fecha ? fecha.toLocaleDateString('es-SV') : '',
+      emisor: emisor.nombre ?? '',
+      nit: emisor.nit ?? '',
+      nrc: emisor.nrc ?? '',
+      numeroControl: fila.NUMERO_CONTROL,
+      codigoGeneracion: fila.CODIGO_GENERACION,
+      sello: fila.SELLO_RECEPCION,
+      condicion: operacion === 2 ? 'Crédito' : operacion === 1 ? 'Contado' : '',
+      total: this.formatearMonto(resumen.totalPagar),
+      gravado: this.formatearMonto(resumen.totalGravada),
+      iva: this.formatearMonto(tipoDte === '03' ? this.ivaCreditoFiscal(resumen) : resumen.totalIva),
+      exento: this.formatearMonto(resumen.totalExenta),
+      lineas: Array.isArray(dte?.cuerpoDocumento) ? dte.cuerpoDocumento.length : 0,
+    };
     this.mCOM_JSON_SELECCIONADO = fila;
+  }
+
+  formatearMonto(valor: unknown): string {
+    return Number(valor ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
   private aplicarDteAlFormulario(fila: any): void {
@@ -1730,17 +1776,19 @@ export class ComDocumentoComponent extends CBaseComponent implements OnInit {
     this.model.TOTAL_DOCUMENTO = totalPagar;
     this.model.SALDO_DOCUMENTO = totalPagar;
 
-    const gravado = this.gravadoDesdeResumen(tipoDte, resumen);
+    const bases = this.basesDesdeResumen(tipoDte, resumen);
     const exento = this.redondear(Number(resumen.totalExenta ?? 0) - Number(resumen.descuExenta ?? 0));
     const noSujeto = this.redondear(Number(resumen.totalNoSuj ?? 0) - Number(resumen.descuNoSuj ?? 0));
-    this.model.TOTAL_NETO = gravado;
+    this.model.TOTAL_NETO = bases.gravadoSinIva;
     const lineas = Array.isArray(dte?.cuerpoDocumento) ? dte.cuerpoDocumento : [];
     this.model.CANTIDAD = this.redondear(lineas.reduce((suma: number, item: any) => suma + Number(item?.cantidad ?? 0), 0));
 
+    this.resumenDteActual = resumen;
+    this.montosJsonBase = { ...bases, exento, noSujeto };
+    this.montosJsonParaGuardar = null;
     this.aplicarProveedorDesdeDte(dte?.emisor);
     this.aplicarCondicionDesdeDte(resumen);
     this.calcularFechaVencimiento();
-    this.montosJsonPendientes = { gravado, exento, noSujeto };
     this.consultarCOM_DOCUMENTO_TOTAL_PREVIEW();
     setTimeout(() => this.dataForm?.instance?.repaint());
     this.notifyFx('Datos del DTE listos en el formulario. Revise proveedor, tipo de gasto y guarde.', NotifyType.Success);
@@ -1758,16 +1806,178 @@ export class ComDocumentoComponent extends CBaseComponent implements OnInit {
   }
 
   private aplicarProveedorDesdeDte(emisor: any): void {
-    const nit = this.soloDigitos(emisor?.nit);
-    const proveedor = (this.mCORR_PROVEEDOR ?? []).find((item: any) => nit !== '' && this.soloDigitos(item?.NUMERO_NIT) === nit);
+    const proveedor = this.buscarProveedorPorEmisor(emisor);
     if (!proveedor) {
       this.model.CORR_PROVEEDOR = 0;
       this.model.NOMBRE_PROVEEDOR = emisor?.nombre ?? '';
-      this.notifyFx(`No se encontró el proveedor con NIT ${emisor?.nit ?? ''} (${emisor?.nombre ?? ''}). Selecciónelo en el formulario.`, NotifyType.Warning);
+      this.preguntarCrearProveedor(emisor);
       return;
     }
     this.model.CORR_PROVEEDOR = proveedor.CORR_PROVEEDOR;
     this.model.NOMBRE_PROVEEDOR = proveedor.NOMBRE_PROVEEDOR ?? emisor?.nombre ?? '';
+  }
+
+  private preguntarCrearProveedor(emisor: any): void {
+    const nombre = emisor?.nombre ?? 'el emisor';
+    const nit = emisor?.nit ?? '';
+    const dialogo = custom({
+      title: 'Proveedor no registrado',
+      messageHtml: `No existe un proveedor con NIT ${nit} (${nombre}). Se puede crear solo con los datos del emisor, sin banco ni cuenta contable. ¿Crearlo ahora?`,
+      buttons: [
+        { text: 'Crear proveedor', onClick: () => true },
+        { text: 'Elegir después', onClick: () => false },
+      ],
+    });
+    dialogo.show().then((crear: boolean) => {
+      if (crear) {
+        this.iniciarAltaProveedor(emisor);
+      }
+    });
+  }
+
+  private iniciarAltaProveedor(emisor: any): void {
+    this.emisorProveedorPendiente = emisor;
+    this.cargarActividades(() => {
+      const actividad = this.actividadPorCodigo(emisor?.codActividad);
+      if (actividad) {
+        this.crearProveedorMinimo(emisor, Number(actividad.CORR_ACTIVIDAD_ECONOMICA));
+        return;
+      }
+      this.actividadProveedorSeleccionada = 0;
+      this.popupActividadProveedor = true;
+    });
+  }
+
+  confirmarActividadProveedor(): void {
+    const corr = Number(this.actividadProveedorSeleccionada ?? 0);
+    if (!(corr > 0)) {
+      this.notifyFx('Seleccione la actividad económica del proveedor.', NotifyType.Warning);
+      return;
+    }
+    this.popupActividadProveedor = false;
+    this.crearProveedorMinimo(this.emisorProveedorPendiente, corr);
+  }
+
+  private crearProveedorMinimo(emisor: any, corrActividad: number): void {
+    const direccion = emisor?.direccion;
+    const complemento = typeof direccion === 'string' ? direccion : direccion?.complemento;
+    this.loadingVisible = true;
+    this.service.crearProveedorMinimo({
+      NOMBRE: emisor?.nombre ?? '',
+      NOMBRE_COMERCIAL: emisor?.nombreComercial ?? emisor?.nombre ?? '',
+      NUMERO_NIT: emisor?.nit ?? '',
+      NUMERO_NRC: emisor?.nrc ?? '',
+      GIRO: emisor?.descActividad ?? '',
+      DIRECCION: complemento ?? '',
+      TELEFONO: emisor?.telefono ?? '',
+      CORREO: emisor?.correo ?? '',
+      CORR_ACTIVIDAD_ECONOMICA: corrActividad,
+      CORR_CONDICION_PAGO: Number(this.model?.CORR_CONDICION_PAGO ?? 0),
+    }).pipe(take(1)).subscribe({
+      next: (response: any) => {
+        this.loadingVisible = false;
+        if (!response?.Result || response.ErrorCode !== 0) {
+          this.notifyFx(response?.ErrorMessage || 'No se pudo crear el proveedor.', NotifyType.Error);
+          return;
+        }
+        this.recargarProveedores(() => {
+          this.aplicarProveedorCreado(emisor, response.Data);
+          if (this.resumenDteActual) {
+            this.aplicarCondicionDesdeDte(this.resumenDteActual);
+            this.calcularFechaVencimiento();
+          }
+          this.notifyFx('Proveedor creado y seleccionado. Banco y cuenta contable se completan después, en Proveedores.', NotifyType.Success);
+        });
+      },
+      error: (error: any) => {
+        this.loadingVisible = false;
+        const mensaje = error?.error?.ErrorMessage || error?.error?.errorMessage || error?.message || 'No se pudo crear el proveedor.';
+        this.notifyFx(typeof mensaje === 'string' ? mensaje : 'No se pudo crear el proveedor.', NotifyType.Error);
+      },
+    });
+  }
+
+  private aplicarProveedorCreado(emisor: any, creado: any): void {
+    const corr = Number(creado?.CORR_PROVEEDOR ?? 0);
+    let proveedor = corr > 0
+      ? (this.mCORR_PROVEEDOR ?? []).find((item: any) => Number(item?.CORR_PROVEEDOR) === corr)
+      : null;
+    if (!proveedor) {
+      proveedor = this.buscarProveedorPorEmisor(emisor);
+    }
+    if (!proveedor && corr > 0) {
+      proveedor = {
+        CORR_PROVEEDOR: corr,
+        CODIGO_PROVEEDOR: creado?.CODIGO_PROVEEDOR ?? this.soloDigitos(emisor?.nit),
+        NOMBRE_PROVEEDOR: creado?.NOMBRE_PROVEEDOR ?? emisor?.nombre ?? '',
+        NUMERO_NIT: creado?.NUMERO_NIT ?? emisor?.nit ?? '',
+        CORR_CONDICION_PAGO: creado?.CORR_CONDICION_PAGO ?? 0,
+      };
+      this.mCORR_PROVEEDOR = [proveedor, ...(this.mCORR_PROVEEDOR ?? [])];
+    }
+    if (!proveedor) {
+      this.notifyFx('El proveedor se creó, pero no apareció en el listado. Selecciónelo manualmente.', NotifyType.Warning);
+      return;
+    }
+    this.model.CORR_PROVEEDOR = proveedor.CORR_PROVEEDOR;
+    this.model.NOMBRE_PROVEEDOR = proveedor.NOMBRE_PROVEEDOR ?? emisor?.nombre ?? '';
+  }
+
+  private buscarProveedorPorEmisor(emisor: any): any {
+    const nit = this.soloDigitos(emisor?.nit);
+    if (!nit) {
+      return null;
+    }
+    return (this.mCORR_PROVEEDOR ?? []).find((item: any) =>
+      this.soloDigitos(item?.NUMERO_NIT) === nit || this.soloDigitos(item?.CODIGO_PROVEEDOR) === nit
+    ) ?? null;
+  }
+
+  private recargarProveedores(alTerminar: () => void): void {
+    this.appInfoService
+      .getLookUp('COM_DOCUMENTO', 'GEN_PROVEEDOR', 'GetCORR_PROVEEDOR', undefined, environment.UrlGENERALAPI)
+      .pipe(take(1))
+      .subscribe({
+        next: (response: any) => {
+          if (response.Result) {
+            this.mCORR_PROVEEDOR = response.Data;
+          }
+          alTerminar();
+        },
+        error: (error: any) => {
+          this.notifyFx(error, NotifyType.Error);
+          alTerminar();
+        },
+      });
+  }
+
+  private cargarActividades(alTerminar: () => void): void {
+    if (Array.isArray(this.mACTIVIDAD_ECONOMICA) && this.mACTIVIDAD_ECONOMICA.length > 0) {
+      alTerminar();
+      return;
+    }
+    this.appInfoService
+      .getLookUp('COM_DOCUMENTO', 'GEN_ACTIVIDAD_ECONOMICA', 'GetCORR_ACTIVIDAD_ECONOMICA', undefined, environment.UrlGENERALAPI)
+      .pipe(take(1))
+      .subscribe({
+        next: (response: any) => {
+          this.mACTIVIDAD_ECONOMICA = response?.Result ? response.Data : [];
+          alTerminar();
+        },
+        error: (error: any) => {
+          this.notifyFx(error, NotifyType.Error);
+          this.mACTIVIDAD_ECONOMICA = [];
+          alTerminar();
+        },
+      });
+  }
+
+  private actividadPorCodigo(codigo: unknown): any {
+    const buscado = String(codigo ?? '').trim();
+    if (!buscado) {
+      return null;
+    }
+    return (this.mACTIVIDAD_ECONOMICA ?? []).find((item: any) => String(item?.CODIGO_ACTIVIDAD_ECONOMICA ?? '').trim() === buscado) ?? null;
   }
 
   private aplicarCondicionDesdeDte(resumen: any): void {
@@ -1785,12 +1995,20 @@ export class ComDocumentoComponent extends CBaseComponent implements OnInit {
       : 0;
   }
 
-  private gravadoDesdeResumen(tipoDte: string, resumen: any): number {
-    const base = Number(resumen?.totalGravada ?? 0) - Number(resumen?.descuGravada ?? 0);
+  private basesDesdeResumen(tipoDte: string, resumen: any): { gravadoIncluido: number; gravadoSinIva: number } {
+    const gravada = this.redondear(Number(resumen?.totalGravada ?? 0) - Number(resumen?.descuGravada ?? 0));
     if (tipoDte === '01') {
-      return this.redondear(base - Number(resumen?.totalIva ?? 0));
+      const iva = this.redondear(Number(resumen?.totalIva ?? 0));
+      return { gravadoIncluido: gravada, gravadoSinIva: this.redondear(gravada - iva) };
     }
-    return this.redondear(base);
+    const iva = this.ivaCreditoFiscal(resumen);
+    return { gravadoSinIva: gravada, gravadoIncluido: this.redondear(gravada + iva) };
+  }
+
+  private ivaCreditoFiscal(resumen: any): number {
+    const tributos = Array.isArray(resumen?.tributos) ? resumen.tributos : [];
+    const iva = tributos.find((item: any) => String(item?.codigo ?? '') === '20');
+    return this.redondear(Number(iva?.valor ?? 0));
   }
 
   private numeroDocumentoDesdeControl(numeroControl: unknown): string {
@@ -1808,20 +2026,97 @@ export class ComDocumentoComponent extends CBaseComponent implements OnInit {
   }
 
   private aplicarMontosJsonPendientes(): void {
-    const montos = this.montosJsonPendientes;
+    const montos = this.montosJsonBase;
     if (!montos || !Array.isArray(this.mCOM_DOCUMENTO_TOTAL)) {
       return;
     }
-    for (const fila of this.mCOM_DOCUMENTO_TOTAL) {
-      if (fila?.CLASE_RUBRO === 'GRA') {
-        fila.MONTO_RUBRO = montos.gravado;
-      } else if (fila?.CLASE_RUBRO === 'EXE') {
-        fila.MONTO_RUBRO = montos.exento;
-      } else if (fila?.CLASE_RUBRO === 'NSU') {
-        fila.MONTO_RUBRO = montos.noSujeto;
+    let corrGravado = 0;
+    let montoGravado = 0;
+    let corrExento = 0;
+    let corrNoSujeto = 0;
+    this.mCOM_DOCUMENTO_TOTAL = this.mCOM_DOCUMENTO_TOTAL.map((fila: any) => {
+      const clase = String(fila?.CLASE_RUBRO ?? '').trim();
+      if (clase === 'GRA' && corrGravado === 0) {
+        const incluido = fila?.IMPUESTO_INCLUIDO === 1 || fila?.IMPUESTO_INCLUIDO === true;
+        montoGravado = incluido ? montos.gravadoIncluido : montos.gravadoSinIva;
+        corrGravado = Number(fila.CORR_RUBRO ?? 0);
+        return { ...fila, MONTO_RUBRO: montoGravado };
       }
+      if (clase === 'EXE' && corrExento === 0) {
+        corrExento = Number(fila.CORR_RUBRO ?? 0);
+        return { ...fila, MONTO_RUBRO: montos.exento };
+      }
+      if (clase === 'NSU' && corrNoSujeto === 0) {
+        corrNoSujeto = Number(fila.CORR_RUBRO ?? 0);
+        return { ...fila, MONTO_RUBRO: montos.noSujeto };
+      }
+      return fila;
+    });
+    this.model.TOTAL_NETO = montoGravado;
+    this.montosJsonParaGuardar = corrGravado > 0 || corrExento > 0 || corrNoSujeto > 0
+      ? { corrGravado, montoGravado, corrExento, exento: montos.exento, corrNoSujeto, noSujeto: montos.noSujeto }
+      : null;
+    if (corrGravado === 0 && montos.gravadoIncluido > 0) {
+      this.notifyFx('Este tipo de documento no tiene un rubro Gravado visible. El monto no se puede distribuir.', NotifyType.Warning);
     }
-    this.montosJsonPendientes = null;
+  }
+
+  private persistirMontosJson(documento: any, alTerminar: () => void): void {
+    const pendiente = this.montosJsonParaGuardar;
+    this.montosJsonBase = null;
+    this.montosJsonParaGuardar = null;
+    const lineas = [
+      { corr: Number(pendiente?.corrGravado ?? 0), monto: Number(pendiente?.montoGravado ?? 0) },
+      { corr: Number(pendiente?.corrExento ?? 0), monto: Number(pendiente?.exento ?? 0) },
+      { corr: Number(pendiente?.corrNoSujeto ?? 0), monto: Number(pendiente?.noSujeto ?? 0) },
+    ].filter((linea) => linea.corr > 0 && linea.monto > 0);
+    if (!lineas.length) {
+      alTerminar();
+      return;
+    }
+    const grabar = (indice: number) => {
+      if (indice >= lineas.length) {
+        alTerminar();
+        return;
+      }
+      this.grabarRubroJson(documento, lineas[indice].corr, lineas[indice].monto, () => grabar(indice + 1));
+    };
+    grabar(0);
+  }
+
+  private grabarRubroJson(documento: any, corrRubro: number, monto: number, alTerminar: () => void): void {
+    const body = {
+      CORR_EMPRESA: documento.CORR_EMPRESA,
+      ANIO_PERIODO: documento.ANIO_PERIODO,
+      MES_PERIODO: documento.MES_PERIODO,
+      CORR_DOCUMENTO: documento.CORR_DOCUMENTO,
+      CORR_RUBRO: corrRubro,
+      MONTO_RUBRO: monto,
+    };
+    const actualizar = () => {
+      this.service.updateCOM_DOCUMENTO_TOTAL(body).pipe(take(1)).subscribe({
+        next: (respuesta: any) => {
+          if (!respuesta?.Result || respuesta.ErrorCode !== 0) {
+            this.notifyFx(respuesta?.ErrorMessage || 'No se pudo actualizar el rubro del JSON.', NotifyType.Error);
+          }
+          alTerminar();
+        },
+        error: (error: any) => {
+          this.notifyFx(error, NotifyType.Error);
+          alTerminar();
+        },
+      });
+    };
+    this.service.insertCOM_DOCUMENTO_TOTAL(body).pipe(take(1)).subscribe({
+      next: (respuesta: any) => {
+        if (respuesta?.Result && respuesta.ErrorCode === 0) {
+          alTerminar();
+          return;
+        }
+        actualizar();
+      },
+      error: () => actualizar(),
+    });
   }
   onFileChangedPDF(event:any) {
     var selectedFile = event.target.files[0];

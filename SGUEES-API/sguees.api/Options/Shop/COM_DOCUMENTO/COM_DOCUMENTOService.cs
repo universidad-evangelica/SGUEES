@@ -19,6 +19,7 @@ namespace eadmindevprojectmanagement.Services
 		private readonly ICOM_PROVISIONService _provision;
 		private readonly ICOM_PROVISION_DETAService _provisionDeta;
 		private readonly ICOM_PROVISION_CONTAService _provisionConta;
+		private readonly IGEN_PROVEEDORService _proveedor;
 
 		public COM_DOCUMENTOService(
 			ICOM_DOCUMENTORepository repo,
@@ -26,7 +27,8 @@ namespace eadmindevprojectmanagement.Services
 			IGEN_TIPO_DOCUMENTO_RUBRORepository repoRubro,
 			ICOM_PROVISIONService provision,
 			ICOM_PROVISION_DETAService provisionDeta,
-			ICOM_PROVISION_CONTAService provisionConta)
+			ICOM_PROVISION_CONTAService provisionConta,
+			IGEN_PROVEEDORService proveedor)
 		{
 			_repo = repo;
 			_repoTotal = repoTotal;
@@ -34,6 +36,7 @@ namespace eadmindevprojectmanagement.Services
 			_provision = provision;
 			_provisionDeta = provisionDeta;
 			_provisionConta = provisionConta;
+			_proveedor = proveedor;
 		}
 		public async Task<CResult> GetAllAsync(COM_DOCUMENTOParam xWhere)
 		{
@@ -578,6 +581,74 @@ namespace eadmindevprojectmanagement.Services
 					Mensaje = mensaje,
 				},
 			};
+		}
+
+		public async Task<CResult> CrearProveedorMinimoAsync(COM_DOCUMENTO_PROVEEDOR_DTE Data, int corrEmpresa, string vLOGIN_SISTEMA, string vESTACION)
+		{
+			var nombre = Recortar(Data?.NOMBRE, 150);
+			var nit = Recortar(SoloDigitos(Data?.NUMERO_NIT), 20);
+			if (string.IsNullOrWhiteSpace(nombre) || string.IsNullOrWhiteSpace(nit))
+			{
+				return ErrorProvision("El emisor no trae nombre o NIT para crear el proveedor.");
+			}
+
+			var persona = new GEN_PROVEEDOR_PERSONATable
+			{
+				CORR_EMPRESA = corrEmpresa,
+				TIPO_PERSONERIA = "J",
+				NOMBRE_EMPRESA = nombre,
+				RAZON_SOCIAL = nombre,
+				GIRO = Recortar(Data.GIRO, 150),
+				NUMERO_NIT = nit,
+				NUMERO_NRC = Recortar(Data.NUMERO_NRC, 25),
+				DIRECCION = Recortar(Data.DIRECCION, 255),
+				TELEFONO_FIJO = Recortar(Data.TELEFONO, 30),
+				CORREO_ELECTRONICO_1 = Recortar(Data.CORREO, 100),
+				CORR_ACTIVIDAD_ECONOMICA = Data.CORR_ACTIVIDAD_ECONOMICA > 0 ? Data.CORR_ACTIVIDAD_ECONOMICA : null,
+				DOMICILIADO = string.Empty,
+				ES_EXTRANJERO = false,
+			};
+			var personaResult = await _proveedor.CreatePersonaJuridicaAsync(persona, vLOGIN_SISTEMA, vESTACION);
+			if (!personaResult.Result || personaResult.ErrorCode != 0 || personaResult.Data is not GEN_PROVEEDOR_PERSONAView creada || creada.CORR_PERSONA <= 0)
+			{
+				return personaResult.Result ? ErrorProvision("La persona se creó, pero no se pudo leer su correlativo.") : personaResult;
+			}
+
+			var comercial = Recortar(string.IsNullOrWhiteSpace(Data.NOMBRE_COMERCIAL) ? nombre : Data.NOMBRE_COMERCIAL, 150);
+			var proveedor = new GEN_PROVEEDORTable
+			{
+				CORR_EMPRESA = corrEmpresa,
+				CORR_PERSONA = creada.CORR_PERSONA,
+				CODIGO_PROVEEDOR = nit,
+				NOMBRE_COMERCIAL = comercial,
+				CORR_ACTIVIDAD_ECONOMICA = Data.CORR_ACTIVIDAD_ECONOMICA,
+				CORR_CONDICION_PAGO = Data.CORR_CONDICION_PAGO,
+				ESTADO_PROVEEDOR = "A",
+				ESTADO_PROVEEDOR_WEB = "D",
+				USUARIO_CREA = vLOGIN_SISTEMA,
+				ESTACION_CREA = vESTACION,
+				USUARIO_ACTU = vLOGIN_SISTEMA,
+				ESTACION_ACTU = vESTACION,
+				FECHA_CREA = System.DateTime.Now,
+				FECHA_ACTU = System.DateTime.Now,
+			};
+			return await _proveedor.CreateAsync(proveedor, vLOGIN_SISTEMA, vESTACION);
+		}
+
+		private static string SoloDigitos(string valor)
+		{
+			if (string.IsNullOrEmpty(valor))
+			{
+				return string.Empty;
+			}
+			var chars = valor.Where(char.IsDigit).ToArray();
+			return new string(chars);
+		}
+
+		private static string Recortar(string valor, int maximo)
+		{
+			var texto = (valor ?? string.Empty).Trim();
+			return texto.Length <= maximo ? texto : texto.Substring(0, maximo);
 		}
 
 		private static CResult ErrorProvision(string mensaje)
