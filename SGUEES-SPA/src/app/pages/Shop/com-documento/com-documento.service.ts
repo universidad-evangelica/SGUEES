@@ -48,6 +48,10 @@ export class ComDocumentoService {
 		return this.repo.get(xWhere);
 	}
 
+	crearProveedorMinimo(model: any): Observable<IResult> {
+		return this.repo.crearProveedorMinimo(model);
+	}
+
 	insert(model: any): Observable<IResult> {
 		return this.repo.create(model);
 	}

@@ -286,9 +286,11 @@ namespace eadmindevprojectmanagement.Repositories
 								MES_PERIODO INT,
 								CORR_DOCUMENTO INT,
 								CORR_RUBRO INT,
+								ES_IMPUESTO BIT,
+								CLASE_RUBRO VARCHAR(3),
 								NOMBRE_RUBRO VARCHAR(100),
 								MONTO_RUBRO DECIMAL(18,6),
-								IMPUESTO_INCLUIDO BIT,
+								IMPUESTO_INCLUIDO INT,
 								ORDEN_TOTAL INT,
 								PERMITE_EDITAR BIT
 							)
@@ -300,6 +302,8 @@ namespace eadmindevprojectmanagement.Repositories
 								,MES_PERIODO
 								,CORR_DOCUMENTO
 								,CORR_RUBRO
+								,ES_IMPUESTO
+								,CLASE_RUBRO
 								,NOMBRE_RUBRO
 								,MONTO_RUBRO
 								,IMPUESTO_INCLUIDO
@@ -312,9 +316,16 @@ namespace eadmindevprojectmanagement.Repositories
 								,@MES_PERIODO
 								,@CORR_DOCUMENTO
 								,B.CORR_RUBRO
+								,ISNULL(C.ES_IMPUESTO, 0)
+								,C.CLASE_RUBRO
 								,C.NOMBRE_RUBRO
 								,0 MONTO_RUBRO
-								,0 IMPUESTO_INCLUIDO
+								,ISNULL((
+									SELECT TOP 1 CAST(I.IMPUESTO_INCLUIDO AS INT)
+									FROM GEN_RUBRO_IMPUESTO I
+									WHERE I.CORR_EMPRESA = B.CORR_EMPRESA AND I.CORR_RUBRO = B.CORR_RUBRO
+									ORDER BY I.CORR_IMPUESTO
+								), 0)
 								,B.ORDEN_TOTAL
 								,B.PERMITE_EDITAR
 								FROM GEN_TIPO_DOCUMENTO_RUBRO B 
@@ -331,6 +342,8 @@ namespace eadmindevprojectmanagement.Repositories
 								,MES_PERIODO
 								,CORR_DOCUMENTO
 								,CORR_RUBRO
+								,ES_IMPUESTO
+								,CLASE_RUBRO
 								,NOMBRE_RUBRO
 								,MONTO_RUBRO
 								,IMPUESTO_INCLUIDO
@@ -343,9 +356,16 @@ namespace eadmindevprojectmanagement.Repositories
 								,@MES_PERIODO
 								,@CORR_DOCUMENTO
 								,B.CORR_RUBRO
+								,ISNULL(C.ES_IMPUESTO, 0)
+								,C.CLASE_RUBRO
 								,C.NOMBRE_RUBRO
 								,0 MONTO_RUBRO
-								,0 IMPUESTO_INCLUIDO
+								,ISNULL((
+									SELECT TOP 1 CAST(I.IMPUESTO_INCLUIDO AS INT)
+									FROM GEN_RUBRO_IMPUESTO I
+									WHERE I.CORR_EMPRESA = B.CORR_EMPRESA AND I.CORR_RUBRO = B.CORR_RUBRO
+									ORDER BY I.CORR_IMPUESTO
+								), 0)
 								, B.ORDEN_TOTAL
 								, ISNULL(B.PERMITE_EDITAR,1) PERMITE_EDITAR 
 								FROM GEN_TIPO_GASTO_IMPUESTO B

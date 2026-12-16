@@ -298,3 +298,135 @@
   width: 100%;
 }
 
+.dte-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: 100%;
+  padding: 4px 2px 8px;
+  color: var(--sguees-text-primary, var(--base-text-color, #242424));
+}
+
+.dte-gasto-titulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.dte-obligatorio {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #fff;
+  background: #c62828;
+}
+
+.dte-gasto-ayuda,
+.dte-card-nota,
+.dte-vacio {
+  margin: 4px 0 8px;
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+.dte-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dte-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--base-text-color, #242424) 16%, transparent);
+  border-radius: 12px;
+  background: var(--card-background, var(--base-bg, #fff));
+}
+
+.dte-card-cabecera,
+.dte-card-montos,
+.dte-card-datos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+}
+
+.dte-card-cabecera {
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.dte-card-cabecera h3 {
+  margin: 4px 0 2px;
+  font-size: 18px;
+}
+
+.dte-card-cabecera p,
+.dte-card-montos span,
+.dte-card-datos dt {
+  margin: 0;
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.dte-card-tipo {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  background: #0f4c81;
+}
+
+.dte-card-total {
+  text-align: right;
+}
+
+.dte-card-total strong,
+.dte-card-montos strong {
+  display: block;
+  font-size: 20px;
+}
+
+.dte-card-montos {
+  padding: 10px 0;
+  border-top: 1px solid color-mix(in srgb, var(--base-text-color, #242424) 12%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--base-text-color, #242424) 12%, transparent);
+}
+
+.dte-card-montos div {
+  min-width: 110px;
+}
+
+.dte-card-datos {
+  margin: 0;
+}
+
+.dte-card-datos div {
+  min-width: 220px;
+  flex: 1;
+}
+
+.dte-card-datos dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+  word-break: break-all;
+}
+
+.dte-card-ancho {
+  flex-basis: 100%;
+}
+
+.dte-vacio {
+  padding: 28px 16px;
+  text-align: center;
+  border: 1px dashed color-mix(in srgb, var(--base-text-color, #242424) 28%, transparent);
+  border-radius: 12px;
+}
+
