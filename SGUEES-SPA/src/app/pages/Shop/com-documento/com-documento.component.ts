@@ -1780,8 +1780,7 @@ export class ComDocumentoComponent extends CBaseComponent implements OnInit {
     const exento = this.redondear(Number(resumen.totalExenta ?? 0) - Number(resumen.descuExenta ?? 0));
     const noSujeto = this.redondear(Number(resumen.totalNoSuj ?? 0) - Number(resumen.descuNoSuj ?? 0));
     this.model.TOTAL_NETO = bases.gravadoSinIva;
-    const lineas = Array.isArray(dte?.cuerpoDocumento) ? dte.cuerpoDocumento : [];
-    this.model.CANTIDAD = this.redondear(lineas.reduce((suma: number, item: any) => suma + Number(item?.cantidad ?? 0), 0));
+    this.model.CANTIDAD = 0;
 
     this.resumenDteActual = resumen;
     this.montosJsonBase = { ...bases, exento, noSujeto };
@@ -2093,29 +2092,20 @@ export class ComDocumentoComponent extends CBaseComponent implements OnInit {
       CORR_RUBRO: corrRubro,
       MONTO_RUBRO: monto,
     };
-    const actualizar = () => {
-      this.service.updateCOM_DOCUMENTO_TOTAL(body).pipe(take(1)).subscribe({
-        next: (respuesta: any) => {
-          if (!respuesta?.Result || respuesta.ErrorCode !== 0) {
-            this.notifyFx(respuesta?.ErrorMessage || 'No se pudo actualizar el rubro del JSON.', NotifyType.Error);
-          }
-          alTerminar();
-        },
-        error: (error: any) => {
-          this.notifyFx(error, NotifyType.Error);
-          alTerminar();
-        },
-      });
-    };
-    this.service.insertCOM_DOCUMENTO_TOTAL(body).pipe(take(1)).subscribe({
+    // El encabezado ya creó los rubros del tipo de documento. Actualizar el existente
+    // llama a PRAL_MTTO_COM_DOCUMENTO_TOTAL. Un insert genérico ignora este correlativo
+    // y usa MAX(CORR_RUBRO)+1, que en esta empresa es FOVIAL.
+    this.service.updateCOM_DOCUMENTO_TOTAL(body).pipe(take(1)).subscribe({
       next: (respuesta: any) => {
-        if (respuesta?.Result && respuesta.ErrorCode === 0) {
-          alTerminar();
-          return;
+        if (!respuesta?.Result || respuesta.ErrorCode !== 0) {
+          this.notifyFx(respuesta?.ErrorMessage || 'No se pudo actualizar el rubro del JSON.', NotifyType.Error);
         }
-        actualizar();
+        alTerminar();
       },
-      error: () => actualizar(),
+      error: (error: any) => {
+        this.notifyFx(error, NotifyType.Error);
+        alTerminar();
+      },
     });
   }
   onFileChangedPDF(event:any) {
