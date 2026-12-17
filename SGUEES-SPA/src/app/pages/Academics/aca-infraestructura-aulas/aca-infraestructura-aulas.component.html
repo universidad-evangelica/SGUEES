@@ -1,0 +1,115 @@
+<main class="infra-workspace">
+  <header class="workspace-header">
+    <div class="eyebrow">Académicos / Opciones generales</div>
+    <h1>Infraestructura y aulas</h1>
+    <p>Organiza las instalaciones, sus niveles y las aulas de cada sede.</p>
+  </header>
+
+  <nav class="infra-tabs" aria-label="Infraestructura">
+    <button *ngFor="let title of tabs; let i=index" type="button" [class.selected]="tab === i" [attr.aria-current]="tab === i ? 'page' : null"
+      [disabled]="busy || !!draft" (click)="cambiarTab(i)">{{ title }}</button>
+  </nav>
+
+    <section class="panel actions-panel" *ngIf="!draft" aria-label="Acciones del mantenimiento">
+      <dx-button *ngIf="entidad === 'Niveles'" text="Volver a instalaciones" icon="back" [disabled]="busy" (onClick)="volverInstalaciones()"></dx-button>
+      <dx-button [text]="textoNuevo" icon="add" type="default" [height]="44" [width]="160" [visible]="permiteAdd" [disabled]="busy || !listo" (onClick)="nuevo()"></dx-button>
+      <dx-button text="Actualizar" icon="refresh" [height]="44" [disabled]="busy" (onClick)="cargar()"></dx-button>
+      <span *ngIf="busy" role="status">Actualizando…</span>
+    </section>
+
+  <section class="panel" *ngIf="!draft">
+    <div class="panel-heading"><h2>{{ tituloListado }}</h2><span>{{ rows.length }} registros<span *ngIf="entidad === 'Aulas'"> · {{ capacidadTotal }} plazas</span></span></div>
+    <p *ngIf="entidad === 'Instalaciones'">Registra edificios, canchas y chalets. Usa «Niveles» para administrar las plantas de cada instalación.</p>
+    <p *ngIf="entidad === 'Niveles'">El número identifica el nivel dentro de la instalación. Puede usar 0 para planta baja y números negativos para sótanos.</p>
+    <div class="filters">
+      <label *ngIf="entidad !== 'Categorias'">Sede
+        <dx-select-box [dataSource]="sedes" valueExpr="CORR_SEDE" displayExpr="NOMBRE_SEDE" [(value)]="sede" [showClearButton]="true"
+          [searchEnabled]="true" placeholder="Todas las sedes" [disabled]="busy" (onValueChanged)="$event.event && cambiarSede()"></dx-select-box>
+      </label>
+
+      <label *ngIf="entidad === 'Aulas'">Instalación
+        <dx-select-box [dataSource]="instalacionesFiltro" valueExpr="CORR_INFRAESTRUCTURA" displayExpr="NOMBRE" [(value)]="instalacion" [showClearButton]="true"
+          [searchEnabled]="true" placeholder="Todas las instalaciones" [disabled]="busy" (onValueChanged)="$event.event && aplicarFiltros()"></dx-select-box>
+      </label>
+      <label class="check"><input type="checkbox" [(ngModel)]="mostrarInactivos" [disabled]="busy" (change)="aplicarFiltros()"> Mostrar inactivos</label>
+    </div>
+
+    <dx-data-grid class="infra-grid" [dataSource]="rows" [showBorders]="true" [showRowLines]="true" [columnAutoWidth]="true" height="min(590px, 65vh)" noDataText="No hay registros para los filtros seleccionados.">
+      <dxo-paging [pageSize]="25"></dxo-paging>
+      <dxo-pager [visible]="true" [showInfo]="true" [showPageSizeSelector]="true" [allowedPageSizes]="[10,25,50]"></dxo-pager>
+      <dxo-search-panel [visible]="true" [width]="260" placeholder="Buscar…"></dxo-search-panel>
+      <dxo-filter-row [visible]="true"></dxo-filter-row>
+      <dxo-scrolling showScrollbar="always"></dxo-scrolling>
+      <dxi-column caption="Acciones" cellTemplate="acciones" [width]="entidad === 'Instalaciones' ? 220 : 115" [allowSorting]="false"></dxi-column>
+      <dxi-column *ngFor="let col of columnas" [dataField]="col.dataField" [caption]="col.caption" [width]="col.width" [minWidth]="col.minWidth" [cellTemplate]="col.cellTemplate"></dxi-column>
+      <dxi-column dataField="ACTIVO" caption="Estado" cellTemplate="estado" [width]="100"></dxi-column>
+      <div *dxTemplate="let cell of 'acciones'" class="row-actions">
+        <dx-button text="Editar" icon="edit" stylingMode="text" [visible]="permiteEdit" [disabled]="busy" (onClick)="editar(cell.data)"></dx-button>
+        <dx-button *ngIf="entidad === 'Instalaciones'" text="Niveles" icon="hierarchy" stylingMode="text" [disabled]="busy" (onClick)="administrarNiveles(cell.data)"></dx-button>
+      </div>
+      <div *dxTemplate="let cell of 'estado'"><span class="badge" [class.active]="cell.value">{{cell.value ? 'Activo' : 'Inactivo'}}</span></div>
+      <div *dxTemplate="let cell of 'requiereNivel'">{{cell.value ? 'Sí' : 'No'}}</div>
+      <div *dxTemplate="let cell of 'disponibilidad'">{{cell.value === 'DISPONIBLE' ? 'Disponible' : cell.value === 'MANTENIMIENTO' ? 'Mantenimiento' : 'Fuera de servicio'}}</div>
+    </dx-data-grid>
+  </section>
+
+  <section class="panel editor-panel" *ngIf="draft as d">
+    <h2>{{ tituloEditor }}</h2>
+    <p *ngIf="entidad === 'Instalaciones'">El código se genera al guardar con las iniciales del nombre y un consecutivo. Después se conserva aunque cambie el nombre.</p>
+    <form #form="ngForm" (ngSubmit)="guardar()">
+      <div class="editor-grid">
+        <label *ngIf="entidad !== 'Niveles'">Código{{entidad === 'Instalaciones' ? ' automático' : ' *'}}
+          <input *ngIf="entidad === 'Instalaciones'" [value]="d.CODIGO || 'Se genera al guardar'" readonly>
+          <input *ngIf="entidad !== 'Instalaciones'" name="codigo" [(ngModel)]="d.CODIGO" required maxlength="30" pattern="[A-Za-z0-9_-]+" [disabled]="busy" autocomplete="off">
+        </label>
+        <label *ngIf="entidad !== 'Categorias'">Sede *
+          <dx-select-box [dataSource]="sedesEditor" valueExpr="CORR_SEDE" displayExpr="NOMBRE_SEDE" [(value)]="d.CORR_SEDE" [searchEnabled]="true"
+            [disabled]="busy || entidad === 'Niveles' || (editando && entidad === 'Instalaciones' && (!!d.CANT_NIVELES || !!d.CANT_AULAS))" (onValueChanged)="$event.event && sedeEditorCambiada()"></dx-select-box>
+        </label>
+        <label *ngIf="entidad === 'Instalaciones'">Categoría *
+          <dx-select-box [dataSource]="categoriasEditor" valueExpr="CORR_CATEGORIA" displayExpr="NOMBRE" [(value)]="d.CORR_CATEGORIA" [searchEnabled]="true" [disabled]="busy"></dx-select-box>
+        </label>
+
+        <label *ngIf="entidad === 'Niveles' || entidad === 'Aulas'">Instalación *
+          <dx-select-box [dataSource]="instalacionesEditor" valueExpr="CORR_INFRAESTRUCTURA" displayExpr="NOMBRE" [(value)]="d.CORR_INFRAESTRUCTURA" [searchEnabled]="true"
+            [disabled]="busy || entidad === 'Niveles'" (onValueChanged)="$event.event && instalacionEditorCambiada()"></dx-select-box>
+        </label>
+        <label *ngIf="entidad === 'Niveles'">Número del nivel *
+          <input type="number" name="numero" [(ngModel)]="d.NUMERO" required min="-20" max="200" step="1" [disabled]="busy" (ngModelChange)="numeroCambiado()">
+        </label>
+        <label *ngIf="entidad === 'Aulas'">Nivel{{requiereNivel ? ' *' : ' (opcional)'}}
+          <dx-select-box [dataSource]="nivelesEditor" valueExpr="CORR_NIVEL" displayExpr="NOMBRE" [(value)]="d.CORR_NIVEL" [searchEnabled]="true"
+            [showClearButton]="!requiereNivel" [disabled]="busy || !d.CORR_INFRAESTRUCTURA" placeholder="Seleccione un nivel"></dx-select-box>
+          <small *ngIf="requiereNivel && !nivelesEditor.length">Registre primero un nivel en «Instalaciones y niveles».</small>
+        </label>
+        <label [class.wide]="entidad !== 'Niveles'">Nombre / descripción *
+          <input name="nombre" [(ngModel)]="d.NOMBRE" required maxlength="200" [disabled]="busy" autocomplete="off">
+        </label>
+        <label *ngIf="entidad === 'Aulas'">Capacidad *
+          <input type="number" name="capacidad" [(ngModel)]="d.CAPACIDAD" required min="1" max="100000" step="1" [disabled]="busy">
+        </label>
+        <label *ngIf="entidad === 'Instalaciones'">Cantidad de niveles *
+          <input type="number" name="cantidadNiveles" [(ngModel)]="d.CANT_NIVELES" required min="0" max="200" step="1" [disabled]="busy">
+          <small>Se crean automáticamente Nivel 1, Nivel 2 y así sucesivamente. Al reducir la cantidad, solo se retiran niveles sin aulas asociadas. Los edificios requieren al menos un nivel.</small>
+        </label>
+        <label *ngIf="entidad === 'Aulas' || entidad === 'Instalaciones'">Disponibilidad *
+          <select name="disponibilidad" [(ngModel)]="d.DISPONIBILIDAD" required [disabled]="busy"><option *ngFor="let option of disponibilidades" [value]="option.id">{{option.nombre}}</option></select>
+        </label>
+
+        <label *ngIf="entidad === 'Aulas' || entidad === 'Instalaciones'" class="wide">Ubicación
+          <input name="ubicacion" [(ngModel)]="d.UBICACION" maxlength="250" [disabled]="busy" placeholder="Referencia para localizar el espacio">
+        </label>
+        <label *ngIf="entidad === 'Aulas' || entidad === 'Instalaciones'" class="wide">Observaciones
+          <textarea name="observacion" [(ngModel)]="d.OBSERVACION" maxlength="1000" rows="3" [disabled]="busy"></textarea>
+        </label>
+        <label *ngIf="entidad === 'Categorias'" class="check"><input type="checkbox" name="requiereNivel" [(ngModel)]="d.REQUIERE_NIVEL" [disabled]="busy"> Requiere nivel para registrar aulas</label>
+        <label class="check"><input type="checkbox" name="activo" [(ngModel)]="d.ACTIVO" [disabled]="busy"> Registro activo</label>
+      </div>
+      <div class="actions">
+        <dx-button text="Guardar" icon="save" type="default" [useSubmitBehavior]="true" [disabled]="busy || !!form.invalid"></dx-button>
+        <dx-button text="Cancelar" [disabled]="busy" (onClick)="cancelar()"></dx-button>
+        <span *ngIf="busy" role="status">Guardando…</span>
+      </div>
+    </form>
+  </section>
+</main>

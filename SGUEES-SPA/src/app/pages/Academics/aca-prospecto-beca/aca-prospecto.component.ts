@@ -68,7 +68,9 @@ export class AcaProspectoComponent extends CBaseComponent implements OnInit {
         {caption:'Después',minWidth:220,calculateCellValue:(row:BecaBitacoraEdicion)=>this.valorHistorico(row.VALOR_NUEVO)},
     ];
 
-    get puedeModificar():boolean { return !this.rankingEditando && !this.isBrowse() && this.permiteEdit && !!this.flujo?.PUEDE_MODIFICAR && !this.modoEdicion && !this.loadingVisible && !this.resolviendoFlujo; }
+    get revisionIniciada():boolean { return this.flujo?.ESTADO_BECA === 'ENVIADA' && !!this.flujo?.CORR_INSTANCIA; }
+    get puedeRevisarRespuestas():boolean { return this.permiteEdit && this.revisionIniciada && !!this.flujo?.PUEDE_MODIFICAR; }
+    get puedeModificar():boolean { return !this.rankingEditando && !this.isBrowse() && this.puedeRevisarRespuestas && !this.modoEdicion && !this.loadingVisible && !this.resolviendoFlujo; }
     get puedeIniciar():boolean { return !this.rankingEditando && !this.isBrowse() && this.permiteEdit && !!this.flujo?.PUEDE_INICIAR && !this.modoEdicion && !this.loadingVisible && !this.resolviendoFlujo; }
     get puedeResolver():boolean { return !this.rankingEditando && !this.isBrowse() && this.permiteEdit && !!this.flujo?.PUEDE_RESOLVER && !this.modoEdicion && !this.loadingVisible && !this.guardandoEdicion && !this.resolviendoFlujo; }
     get resuelta():boolean { return this.flujo?.ESTADO_BECA==='APROBADA' || this.flujo?.ESTADO_BECA==='RECHAZADA'; }

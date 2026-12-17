@@ -1,6 +1,7 @@
 import { AcaPlanesEstudioComponent } from './aca-planes-academicos/aca-planes-academicos.component';
 import { AcaAsignaturasComponent } from './aca-asignaturas/aca-asignaturas.component';
 import { AcaAsignaturasComunesComponent } from './aca-asignaturas-comunes/aca-asignaturas-comunes.component';
+import { AcaInfraestructuraComponent } from './aca-infraestructura-aulas/aca-infraestructura-aulas.component';
 import { NgModule } from '@angular/core';
 import { AcaCarrerasComponent } from './aca-carreras/aca-carreras.component';
 import { AcaOfertaNuevoIngresoComponent } from './aca-oferta-nuevo-ingreso/aca-oferta-nuevo-ingreso.component';
@@ -31,6 +32,9 @@ import { AcaSeOpcionComponent } from './aca-se-opcion/aca-se-opcion.component';
 
 
 const routes: Routes = [
+  { path: 'aca-infraestructura-aulas', component: AcaInfraestructuraComponent,
+    canActivate: [AuthGuardService], canDeactivate: [AppCanDeactivateGuard], data: { titulo: 'Infraestructura y aulas' },
+    loadChildren: () => import('./aca-infraestructura-aulas/aca-infraestructura-aulas.module').then(m => m.AcaInfraestructuraModule) },
   {path:'aca-planes-academicos',component:AcaPlanesEstudioComponent,canActivate:[AuthGuardService],canDeactivate:[AppCanDeactivateGuard],data:{titulo:'Planes académicos'},
    loadChildren:()=>import('./aca-planes-academicos/aca-planes-academicos.module').then(m=>m.AcaPlanesEstudioModule)},
   {

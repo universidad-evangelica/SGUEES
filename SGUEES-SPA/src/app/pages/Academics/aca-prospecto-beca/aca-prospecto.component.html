@@ -151,7 +151,8 @@
                             <ng-container *ngTemplateOutlet="editor"></ng-container>
                         </div>
                     </ng-template>
-                    <app-beca-ranking-revision [cuestionario]="cuestionarioConRevision" [solicitud]="model.CORR_PROSPECTO_BECA" [respuestas]="respuestas" [archivos]="archivos" [contextoCargando]="loadingVisible" (abrirArchivo)="abrirArchivo($event)" (actualizarContexto)="actualizarContextoRevision()" [puedeEditar]="permiteEdit" [bloqueado]="modoEdicion || resolviendoFlujo || guardandoEdicion" (pendiente)="rankingEditando=$event" (actualizado)="rankingActualizado($event)"></app-beca-ranking-revision>
+                    <p *ngIf="flujo?.PUEDE_INICIAR" role="status">Solicitud en modo consulta. Pulse «Iniciar revisión» para habilitar la modificación y la verificación de respuestas y documentos.</p>
+                    <app-beca-ranking-revision [cuestionario]="cuestionarioConRevision" [solicitud]="model.CORR_PROSPECTO_BECA" [respuestas]="respuestas" [archivos]="archivos" [contextoCargando]="loadingVisible" (abrirArchivo)="abrirArchivo($event)" (actualizarContexto)="actualizarContextoRevision()" [puedeEditar]="puedeRevisarRespuestas" [bloqueado]="modoEdicion || resolviendoFlujo || guardandoEdicion" (pendiente)="rankingEditando=$event" (actualizado)="rankingActualizado($event)"></app-beca-ranking-revision>
                 </div>
             </dxi-item>
             <dxi-item title="Archivos" icon="attach">

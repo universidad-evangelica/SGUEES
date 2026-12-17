@@ -17,12 +17,15 @@ namespace sguees.Services
     {
         private readonly string _raizDocumentos;
         private readonly IACA_PROSPECTO_BECA_ARCHIVORepository _repo;
+        private readonly IACA_PROSPECTO_BECAService _solicitudService;
         private readonly ILogger<ACA_PROSPECTO_BECA_ARCHIVOService> _logger;
 
         public ACA_PROSPECTO_BECA_ARCHIVOService(IACA_PROSPECTO_BECA_ARCHIVORepository repo,
-            IConfiguration config, ILogger<ACA_PROSPECTO_BECA_ARCHIVOService> logger)
+            IConfiguration config, ILogger<ACA_PROSPECTO_BECA_ARCHIVOService> logger,
+            IACA_PROSPECTO_BECAService solicitudService)
         {
             _repo = repo;
+            _solicitudService = solicitudService;
             _logger = logger;
             _raizDocumentos = Path.GetFullPath(config["Becas:RaizDocumentos"]
                 ?? @"\\192.168.1.8\admision\Documentacion Becas");
@@ -71,6 +74,13 @@ namespace sguees.Services
             var extension = Path.GetExtension(archivo.FileName ?? "").ToLowerInvariant();
             if (extension != ".pdf" && extension != ".jpg" && extension != ".jpeg" && extension != ".png" && extension != ".webp")
                 return Error("Solo se permiten archivos PDF, JPG, PNG o WEBP");
+
+            var permiso = await _solicitudService.GetFlujoAsync(corrEmpresa, corrProspectoBeca, usuario);
+            if (permiso?.Result != true)
+                return Error("No se pudo verificar el permiso de modificación");
+            var flujo = (permiso.Data as List<BecaSolicitudFlujo>)?.SingleOrDefault();
+            if (flujo?.PUEDE_MODIFICAR != true)
+                return Error("Inicie la revisión como Analista de Becas antes de reemplazar documentos");
 
             var contexto = await _repo.GetContextoArchivoAsync(ParametrosArchivo(corrEmpresa, corrProspectoBeca, corrRespuestaBeca));
             if (contexto?.Result != true)
