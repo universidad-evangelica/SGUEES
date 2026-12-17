@@ -4,7 +4,7 @@ namespace SGUEES.Models
 {
 	/// <summary>
 	/// Contexto para GEN_NOTIFICACION tras DecideAsync (APLICA / NO_APLICA).
-	/// Destinatarios: usuarios con opción SC_BANDEJA_TH.
+	/// Destinatarios: JU, JI o CREADOR, y observadores de la requisición.
 	/// </summary>
 	public class SC_REQUISICION_CANDIDATO_ACCION_NOTIF_DTO
 	{
@@ -17,5 +17,9 @@ namespace SGUEES.Models
 		public string NOMBRE_PUESTO { get; set; }
 		public string NOMBRE_UNIDAD { get; set; }
 		public List<string> LOGINS_DESTINO { get; set; } = new List<string>();
+		public List<string> LOGINS_CREADOR { get; set; } = new List<string>();
+		public List<string> LOGINS_JU { get; set; } = new List<string>();
+		public List<string> LOGINS_JI { get; set; } = new List<string>();
+		public List<string> LOGINS_OBSERVADOR { get; set; } = new List<string>();
 	}
 }

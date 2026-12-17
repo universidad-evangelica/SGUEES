@@ -15,6 +15,8 @@ namespace SGUEES.Services
 	public class SC_MOVIMIENTO_PERSONALService : ISC_MOVIMIENTO_PERSONALService
 	{
 		private const string CodigoOpcionMenuMovimiento = "SC_MOVIMIENTO_PERSONAL";
+		private const string MensajeSinPermisoCrearEmpleado =
+			"No tiene permisos para crear empleados. Esta acción solo está permitida para personal perteneciente al Departamento de Talento Humano o sus unidades dependientes.";
 
 		private readonly ISC_MOVIMIENTO_PERSONALRepository _repo;
 		private readonly IGEN_NOTIFICACIONService _notificacion;
@@ -487,6 +489,7 @@ namespace SGUEES.Services
 				new() { ParameterName = "CORR_EMPRESA", Value = xWhere.CORR_EMPRESA, DbType = System.Data.DbType.Int32 },
 				new() { ParameterName = "CORR_TIPO_DOCUMENTO", Value = xWhere.CORR_TIPO_DOCUMENTO, DbType = System.Data.DbType.Int32 },
 				new() { ParameterName = "CORR_DOCUMENTO", Value = xWhere.CORR_MOVIMIENTO_PERSONAL, DbType = System.Data.DbType.Int32 },
+				new() { ParameterName = "LOGIN_SISTEMA", Value = xWhere.LOGIN_SISTEMA ?? string.Empty, DbType = System.Data.DbType.String },
 			};
 
 			return await _repo.GetAllAsyncBitacora(p);
@@ -520,6 +523,7 @@ namespace SGUEES.Services
 			{
 				new() { ParameterName = "CORR_EMPRESA", Value = xWhere.CORR_EMPRESA, DbType = System.Data.DbType.Int32 },
 				new() { ParameterName = "CORR_UNIDAD", Value = xWhere.CORR_UNIDAD, DbType = System.Data.DbType.Int32 },
+				new() { ParameterName = "LOGIN_SISTEMA", Value = xWhere.LOGIN_SISTEMA ?? string.Empty, DbType = System.Data.DbType.String },
 			};
 
 			return await _repo.GetPuestosByUnidadAsync(p);
@@ -540,6 +544,7 @@ namespace SGUEES.Services
 			var p = new List<CParameter>
 			{
 				new() { ParameterName = "CORR_EMPRESA", Value = xWhere.CORR_EMPRESA, DbType = System.Data.DbType.Int32 },
+				new() { ParameterName = "LOGIN_SISTEMA", Value = xWhere.LOGIN_SISTEMA ?? string.Empty, DbType = System.Data.DbType.String },
 			};
 
 			return await _repo.GetEmpleadosAsync(p);
@@ -746,9 +751,17 @@ namespace SGUEES.Services
 			return _repo.GetAccionesFlujoAsync(corrEmpresa, corrMovimiento, login);
 		}
 
-		public Task<CResult> GetAccionesBandejaTHAsync(int corrEmpresa, int corrMovimiento, string login)
+		// Qué hace: Devuelve las acciones de la bandeja TH e indica si el usuario puede crear empleados.
+		// Cómo lo hace: Consulta las acciones del movimiento y marca PUEDE_CREAR_EMPLEADO si el login está en Talento Humano o en una unidad descendiente del organigrama.
+		public async Task<CResult> GetAccionesBandejaTHAsync(int corrEmpresa, int corrMovimiento, string login)
 		{
-			return _repo.GetAccionesBandejaTHAsync(corrEmpresa, corrMovimiento, login);
+			var resultado = await _repo.GetAccionesBandejaTHAsync(corrEmpresa, corrMovimiento, login);
+			if (resultado?.Data is SC_MOVIMIENTO_PERSONAL_ACCIONESView acciones)
+			{
+				acciones.PUEDE_CREAR_EMPLEADO = await _notificacion.EsUsuarioThAsync(corrEmpresa, login);
+			}
+
+			return resultado;
 		}
 
 		private async Task<SC_MOVIMIENTO_PERSONAL_ACCIONESView> ObtenerPermisosMovimientoAsync(
@@ -796,7 +809,46 @@ namespace SGUEES.Services
 
 		// Qué hace: invoca la contratación del candidato a empleado.
 		// Cómo lo hace: delega la ejecución del SP al repositorio; si OK, notifica al creador.
-		public async Task<CResult> ContratarEmpleadoAsync(SC_MOVIMIENTO_PERSONALParam Data, string vLOGIN_SISTEMA, string vESTACION)
+		public Task<CResult> ContratarEmpleadoAsync(SC_MOVIMIENTO_PERSONALParam Data, string vLOGIN_SISTEMA, string vESTACION)
+		{
+			return ContratarEmpleadoCoreAsync(Data, vLOGIN_SISTEMA, vESTACION, desdeBandejaTH: false);
+		}
+
+		// Qué hace: crea el empleado institucional desde la bandeja TH.
+		// Cómo lo hace: rechaza la operación si la unidad actual del usuario no está en Talento Humano ni en sus unidades hijas del organigrama.
+		public async Task<CResult> ContratarEmpleadoDesdeBandejaTHAsync(
+			SC_MOVIMIENTO_PERSONALParam Data,
+			string vLOGIN_SISTEMA,
+			string vESTACION)
+		{
+			if (Data == null)
+			{
+				return ValidationError("No se recibieron datos para crear el empleado.");
+			}
+
+			if (Data.CORR_EMPRESA <= 0)
+			{
+				return ValidationError("No se pudo identificar la empresa de la sesión.");
+			}
+
+			if (string.IsNullOrWhiteSpace(vLOGIN_SISTEMA))
+			{
+				return ValidationError("No se pudo identificar el usuario de sesión.");
+			}
+
+			if (!await _notificacion.EsUsuarioThAsync(Data.CORR_EMPRESA, vLOGIN_SISTEMA.Trim()))
+			{
+				return ValidationError(MensajeSinPermisoCrearEmpleado);
+			}
+
+			return await ContratarEmpleadoCoreAsync(Data, vLOGIN_SISTEMA, vESTACION, desdeBandejaTH: true);
+		}
+
+		private async Task<CResult> ContratarEmpleadoCoreAsync(
+			SC_MOVIMIENTO_PERSONALParam Data,
+			string vLOGIN_SISTEMA,
+			string vESTACION,
+			bool desdeBandejaTH)
 		{
 			var login = (vLOGIN_SISTEMA ?? string.Empty).Trim();
 			SC_MOVIMIENTO_PERSONALView previo = null;
@@ -810,7 +862,8 @@ namespace SGUEES.Services
 				previo = actual.Data as SC_MOVIMIENTO_PERSONALView;
 			}
 
-			if (previo != null
+			if (!desdeBandejaTH
+				&& previo != null
 				&& string.Equals(previo.ORIGEN_MOVIMIENTO?.Trim(), "REQUISICION", StringComparison.OrdinalIgnoreCase))
 			{
 				var autorizado = await _repo.PuedeEjecutarConfirmacionRequisicionAsync(
@@ -846,6 +899,7 @@ namespace SGUEES.Services
 			int corrMovimiento,
 			string loginActor)
 		{
+			loginActor = (loginActor ?? string.Empty).Trim();
 			var actual = await GetAsync(new SC_MOVIMIENTO_PERSONALParam
 			{
 				CORR_EMPRESA = corrEmpresa,
@@ -856,20 +910,46 @@ namespace SGUEES.Services
 				return;
 			}
 
-			var logins = await _repo.GetLoginsJefesUnidadMovimientoAsync(corrEmpresa, corrMovimiento);
+			var audiencia = await _repo.GetAudienciaNotificacionMovimientoAsync(corrEmpresa, corrMovimiento);
 			var destinatarios = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+			var actorEsJu = ContieneLogin(audiencia.LOGINS_JU, loginActor);
+			var actorEsTh = !actorEsJu
+				&& loginActor.Length > 0
+				&& await _notificacion.EsUsuarioThAsync(corrEmpresa, loginActor);
 
-			foreach (var login in logins ?? Enumerable.Empty<string>())
+			if (actorEsJu)
 			{
-				if (!string.IsNullOrWhiteSpace(login))
+				AgregarJiOCreador(destinatarios, audiencia.LOGINS_JI, audiencia.LOGINS_JU, audiencia.LOGIN_CREADOR);
+				AgregarLogins(destinatarios, audiencia.LOGINS_OBSERVADOR);
+			}
+			else if (actorEsTh)
+			{
+				AgregarLogins(destinatarios, audiencia.LOGINS_JU);
+				AgregarJiOCreador(destinatarios, audiencia.LOGINS_JI, audiencia.LOGINS_JU, audiencia.LOGIN_CREADOR);
+				AgregarLogins(destinatarios, audiencia.LOGINS_OBSERVADOR);
+			}
+			else
+			{
+				var logins = await _repo.GetLoginsJefesUnidadMovimientoAsync(corrEmpresa, corrMovimiento);
+				foreach (var login in logins ?? Enumerable.Empty<string>())
 				{
-					destinatarios.Add(login.Trim());
+					if (!string.IsNullOrWhiteSpace(login))
+					{
+						destinatarios.Add(login.Trim());
+					}
 				}
+
+				if (!string.IsNullOrWhiteSpace(row.USUARIO_CREA))
+				{
+					destinatarios.Add(row.USUARIO_CREA.Trim());
+				}
+
+				await AgregarSeguimientoRequisicionAsync(destinatarios, corrEmpresa, corrMovimiento);
 			}
 
-			if (!string.IsNullOrWhiteSpace(row.USUARIO_CREA))
+			if (loginActor.Length > 0)
 			{
-				destinatarios.Add(row.USUARIO_CREA.Trim());
+				destinatarios.Remove(loginActor);
 			}
 
 			if (destinatarios.Count == 0)
@@ -952,12 +1032,13 @@ namespace SGUEES.Services
 					}
 				}
 
-				if (destinatarios.Count == 0 && !string.IsNullOrWhiteSpace(creador))
+				if (!string.IsNullOrWhiteSpace(creador))
 				{
 					destinatarios.Add(creador);
 				}
 			}
 
+			await AgregarSeguimientoRequisicionAsync(destinatarios, data.CORR_EMPRESA, corrMov);
 			destinatarios.Remove(loginActor);
 			if (destinatarios.Count == 0)
 			{
@@ -985,16 +1066,15 @@ namespace SGUEES.Services
 		}
 
 		/// <summary>
-		/// Acción: TH confirma → avisa al creador del movimiento (jefe que dictaminó APLICA o solicitante DIRECTO).
+		/// Fecha efectiva confirmada: JU, JI o creador y observadores de la requisición, sin el actor.
 		/// </summary>
 		private async Task NotificarDesdeConfirmarAsync(
 			SC_MOVIMIENTO_PERSONALView row,
 			string loginActor,
 			DateTime fechaEfectiva)
 		{
-			var creador = row.USUARIO_CREA?.Trim();
-			if (string.IsNullOrWhiteSpace(creador)
-				|| string.Equals(creador, loginActor, StringComparison.OrdinalIgnoreCase))
+			var destinatarios = await DestinatariosCierreMovimientoAsync(row.CORR_EMPRESA, row.CORR_MOVIMIENTO_PERSONAL, loginActor);
+			if (destinatarios.Count == 0)
 			{
 				return;
 			}
@@ -1004,26 +1084,27 @@ namespace SGUEES.Services
 			var titulo = $"Movimiento personal #{corr} - Confirmado";
 			var mensaje = $"TH confirmó el movimiento de {nombre} (fecha efectiva {fechaEfectiva:dd/MM/yyyy}).";
 
-			var urlDestino = await ResolverUrlDestinoMovimientoAsync(row.CORR_EMPRESA, creador, corr);
-
-			await _notificacion.NotificarUsuarioAsync(
-				corrEmpresa: row.CORR_EMPRESA,
-				loginDestino: creador,
-				titulo: titulo,
-				mensaje: mensaje,
-				urlDestino: urlDestino,
-				usuarioCrea: loginActor,
-				estacionCrea: "API");
+			foreach (var loginDestino in destinatarios)
+			{
+				var urlDestino = await ResolverUrlDestinoMovimientoAsync(row.CORR_EMPRESA, loginDestino, corr);
+				await _notificacion.NotificarUsuarioAsync(
+					corrEmpresa: row.CORR_EMPRESA,
+					loginDestino: loginDestino,
+					titulo: titulo,
+					mensaje: mensaje,
+					urlDestino: urlDestino,
+					usuarioCrea: loginActor,
+					estacionCrea: "API");
+			}
 		}
 
 		/// <summary>
-		/// Acción: Crear Empleado → avisa al creador del movimiento.
+		/// Empleado creado: JU, JI o creador y observadores de la requisición, sin el actor.
 		/// </summary>
 		private async Task NotificarDesdeContratarAsync(SC_MOVIMIENTO_PERSONALView row, string loginActor)
 		{
-			var creador = row.USUARIO_CREA?.Trim();
-			if (string.IsNullOrWhiteSpace(creador)
-				|| string.Equals(creador, loginActor, StringComparison.OrdinalIgnoreCase))
+			var destinatarios = await DestinatariosCierreMovimientoAsync(row.CORR_EMPRESA, row.CORR_MOVIMIENTO_PERSONAL, loginActor);
+			if (destinatarios.Count == 0)
 			{
 				return;
 			}
@@ -1033,16 +1114,104 @@ namespace SGUEES.Services
 			var titulo = $"Movimiento personal #{corr} - Empleado creado";
 			var mensaje = $"Se creó el empleado a partir del movimiento de {nombre}.";
 
-			var urlDestino = await ResolverUrlDestinoMovimientoAsync(row.CORR_EMPRESA, creador, corr);
+			foreach (var loginDestino in destinatarios)
+			{
+				var urlDestino = await ResolverUrlDestinoMovimientoAsync(row.CORR_EMPRESA, loginDestino, corr);
+				await _notificacion.NotificarUsuarioAsync(
+					corrEmpresa: row.CORR_EMPRESA,
+					loginDestino: loginDestino,
+					titulo: titulo,
+					mensaje: mensaje,
+					urlDestino: urlDestino,
+					usuarioCrea: loginActor,
+					estacionCrea: "API");
+			}
+		}
 
-			await _notificacion.NotificarUsuarioAsync(
-				corrEmpresa: row.CORR_EMPRESA,
-				loginDestino: creador,
-				titulo: titulo,
-				mensaje: mensaje,
-				urlDestino: urlDestino,
-				usuarioCrea: loginActor,
-				estacionCrea: "API");
+		private async Task<HashSet<string>> DestinatariosCierreMovimientoAsync(
+			int corrEmpresa,
+			int corrMovimiento,
+			string loginActor)
+		{
+			var audiencia = await _repo.GetAudienciaNotificacionMovimientoAsync(corrEmpresa, corrMovimiento);
+			var destinatarios = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+			AgregarLogins(destinatarios, audiencia.LOGINS_JU);
+			AgregarJiOCreador(destinatarios, audiencia.LOGINS_JI, audiencia.LOGINS_JU, audiencia.LOGIN_CREADOR);
+			AgregarLogins(destinatarios, audiencia.LOGINS_OBSERVADOR);
+			if (!string.IsNullOrWhiteSpace(loginActor))
+			{
+				destinatarios.Remove(loginActor.Trim());
+			}
+
+			return destinatarios;
+		}
+
+		private static void AgregarLogins(HashSet<string> destinatarios, IEnumerable<string> logins)
+		{
+			foreach (var login in logins ?? Enumerable.Empty<string>())
+			{
+				if (!string.IsNullOrWhiteSpace(login))
+				{
+					destinatarios.Add(login.Trim());
+				}
+			}
+		}
+
+		private static bool ContieneLogin(IEnumerable<string> logins, string login)
+		{
+			if (string.IsNullOrWhiteSpace(login))
+			{
+				return false;
+			}
+
+			foreach (var item in logins ?? Enumerable.Empty<string>())
+			{
+				if (string.Equals(item?.Trim(), login.Trim(), StringComparison.OrdinalIgnoreCase))
+				{
+					return true;
+				}
+			}
+
+			return false;
+		}
+
+		private static void AgregarJiOCreador(
+			HashSet<string> destinatarios,
+			IEnumerable<string> loginsJi,
+			IEnumerable<string> loginsJu,
+			string creador)
+		{
+			var agregoJi = false;
+			foreach (var login in loginsJi ?? Enumerable.Empty<string>())
+			{
+				if (string.IsNullOrWhiteSpace(login) || ContieneLogin(loginsJu, login))
+				{
+					continue;
+				}
+
+				destinatarios.Add(login.Trim());
+				agregoJi = true;
+			}
+
+			if (!agregoJi && !string.IsNullOrWhiteSpace(creador))
+			{
+				destinatarios.Add(creador.Trim());
+			}
+		}
+
+		private async Task AgregarSeguimientoRequisicionAsync(
+			HashSet<string> destinatarios,
+			int corrEmpresa,
+			int corrMovimiento)
+		{
+			var seguimiento = await _repo.GetLoginsSeguimientoRequisicionMovimientoAsync(corrEmpresa, corrMovimiento);
+			foreach (var login in seguimiento ?? Enumerable.Empty<string>())
+			{
+				if (!string.IsNullOrWhiteSpace(login))
+				{
+					destinatarios.Add(login.Trim());
+				}
+			}
 		}
 
 		// Qué hace: Resuelve la pantalla de destino para una notificación de movimiento personal.

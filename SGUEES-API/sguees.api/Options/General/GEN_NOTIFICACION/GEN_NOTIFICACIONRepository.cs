@@ -413,7 +413,7 @@ OPTION (MAXRECURSION 100);";
 		}
 
 		// Qué hace: Obtiene el correo institucional y nombre completo del usuario desde SEG_USUARIO.
-		// Cómo lo hace: Ejecuta una consulta parametrizada filtrando por LOGIN_SISTEMA y ESTADO_USUARIO = 1; retorna null si no existe o no tiene correo.
+		// Cómo lo hace: Compara el login sin espacios y sin distinguir mayúsculas, prioriza la cuenta activa y deja que el error SQL suba para que el envío lo registre.
 		public async Task<(string Correo, string Nombre)> ObtenerDatosCorreoUsuarioAsync(string loginSistema)
 		{
 			if (string.IsNullOrWhiteSpace(loginSistema))
@@ -423,33 +423,27 @@ OPTION (MAXRECURSION 100);";
 
 			const string sql = @"
 SELECT TOP (1)
-	CORREO_ELECTRONICO,
-	NOMBRE_USUARIO
+	LTRIM(RTRIM(CORREO_ELECTRONICO)) AS CORREO_ELECTRONICO,
+	LTRIM(RTRIM(NOMBRE_USUARIO)) AS NOMBRE_USUARIO
 FROM dbo.SEG_USUARIO
-WHERE LOGIN_SISTEMA = @LOGIN_SISTEMA
-  AND ESTADO_USUARIO = 1;";
+WHERE UPPER(LTRIM(RTRIM(LOGIN_SISTEMA))) = UPPER(LTRIM(RTRIM(@LOGIN_SISTEMA)))
+  AND NULLIF(LTRIM(RTRIM(CORREO_ELECTRONICO)), N'') IS NOT NULL
+ORDER BY CASE WHEN ESTADO_USUARIO = 1 THEN 0 ELSE 1 END;";
 
-			try
+			await using var conn = new SqlConnection(_connectionString);
+			await conn.OpenAsync();
+			await using var cmd = new SqlCommand(sql, conn);
+			cmd.Parameters.Add(new SqlParameter("@LOGIN_SISTEMA", SqlDbType.VarChar, 50) { Value = loginSistema.Trim() });
+
+			await using var reader = await cmd.ExecuteReaderAsync();
+			if (await reader.ReadAsync())
 			{
-				await using var conn = new SqlConnection(_connectionString);
-				await conn.OpenAsync();
-				await using var cmd = new SqlCommand(sql, conn);
-				cmd.Parameters.Add(new SqlParameter("@LOGIN_SISTEMA", SqlDbType.VarChar, 30) { Value = loginSistema.Trim() });
-
-				await using var reader = await cmd.ExecuteReaderAsync();
-				if (await reader.ReadAsync())
-				{
-					var correo = reader["CORREO_ELECTRONICO"] == DBNull.Value ? null : reader["CORREO_ELECTRONICO"]?.ToString()?.Trim();
-					var nombre = reader["NOMBRE_USUARIO"] == DBNull.Value ? null : reader["NOMBRE_USUARIO"]?.ToString()?.Trim();
-					return (correo, nombre);
-				}
-
-				return (null, null);
+				var correo = reader["CORREO_ELECTRONICO"] == DBNull.Value ? null : reader["CORREO_ELECTRONICO"]?.ToString()?.Trim();
+				var nombre = reader["NOMBRE_USUARIO"] == DBNull.Value ? null : reader["NOMBRE_USUARIO"]?.ToString()?.Trim();
+				return (string.IsNullOrWhiteSpace(correo) ? null : correo, nombre);
 			}
-			catch
-			{
-				return (null, null);
-			}
+
+			return (null, null);
 		}
 
 		private static GEN_NOTIFICACIONView MapView(SqlDataReader reader)

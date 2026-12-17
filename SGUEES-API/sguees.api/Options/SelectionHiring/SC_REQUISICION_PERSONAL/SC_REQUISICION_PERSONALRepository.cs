@@ -743,6 +743,112 @@ WHERE I.CORR_EMPRESA = @CORR_EMPRESA
                     }
                 }
                 readerDest.Close();
+
+                var readerJu = await objData.GetDataReader(CommandType.Text, @"
+SELECT DISTINCT LTRIM(RTRIM(PU.LOGIN_SISTEMA)) AS LOGIN_JU
+FROM dbo.SC_REQUISICION_PERSONAL AS R
+INNER JOIN dbo.SC_ORGANIGRAMA_ESTRUCTURAL_JEFES_UNIDADES AS J
+	ON J.CORR_EMPRESA = R.CORR_EMPRESA
+   AND J.CORR_UNIDAD = R.CORR_UNIDAD
+   AND J.ACTIVO = 1
+   AND (J.FECHA_FIN IS NULL OR J.FECHA_FIN >= CAST(GETDATE() AS DATE))
+INNER JOIN dbo.GEN_EMPLEADO AS GE
+	ON GE.CORR_EMPRESA = J.CORR_EMPRESA
+   AND GE.CORR_EMPLEADO = J.CORR_EMPLEADO
+   AND ISNULL(GE.ACTIVO_EMPLEADO, 0) = 1
+INNER JOIN dbo.GEN_PERSONA_USUARIO AS PU
+	ON PU.CORR_PERSONA = GE.CORR_PERSONA
+WHERE R.CORR_EMPRESA = @CORR_EMPRESA
+  AND R.CORR_REQUISICION_PERSONAL = @CORR_REQUISICION_PERSONAL
+  AND NULLIF(LTRIM(RTRIM(PU.LOGIN_SISTEMA)), N'') IS NOT NULL;", p);
+
+                while (readerJu.Read())
+                {
+                    var login = readerJu["LOGIN_JU"]?.ToString()?.Trim();
+                    if (!string.IsNullOrWhiteSpace(login)
+                        && !dto.LOGINS_JU.Exists(x =>
+                            string.Equals(x, login, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        dto.LOGINS_JU.Add(login);
+                    }
+                }
+                readerJu.Close();
+
+                // JI: jefe de la unidad del creador. Si el creador ya es jefe de esa unidad, el jefe de la unidad padre.
+                var readerJi = await objData.GetDataReader(CommandType.Text, @"
+;WITH Creador AS (
+	SELECT LTRIM(RTRIM(R.USUARIO_CREA)) AS LOGIN_CREADOR
+	FROM dbo.SC_REQUISICION_PERSONAL AS R
+	WHERE R.CORR_EMPRESA = @CORR_EMPRESA
+	  AND R.CORR_REQUISICION_PERSONAL = @CORR_REQUISICION_PERSONAL
+),
+UnidadCreador AS (
+	SELECT TOP 1 EP.CORR_UNIDAD, UN.CORR_UNIDAD_PADRE
+	FROM Creador AS C
+	INNER JOIN dbo.GEN_PERSONA_USUARIO AS PU
+		ON LTRIM(RTRIM(PU.LOGIN_SISTEMA)) = C.LOGIN_CREADOR
+	INNER JOIN dbo.GEN_EMPLEADO AS E
+		ON E.CORR_PERSONA = PU.CORR_PERSONA
+	   AND E.CORR_EMPRESA = @CORR_EMPRESA
+	   AND ISNULL(E.ACTIVO_EMPLEADO, 0) = 1
+	INNER JOIN dbo.GEN_EMPLEADO_PUESTO AS EP
+		ON EP.CORR_EMPRESA = E.CORR_EMPRESA
+	   AND EP.CORR_EMPLEADO = E.CORR_EMPLEADO
+	INNER JOIN dbo.SC_ORGANIGRAMA_ESTRUCTURAL_UNIDADES AS UN
+		ON UN.CORR_EMPRESA = EP.CORR_EMPRESA
+	   AND UN.CORR_UNIDAD = EP.CORR_UNIDAD
+	ORDER BY CASE WHEN UN.ACTIVO = 1 THEN 0 ELSE 1 END, UN.CORR_NIVEL DESC, EP.CORR_UNIDAD DESC
+),
+UnidadJi AS (
+	SELECT CASE
+		WHEN UC.CORR_UNIDAD_PADRE IS NOT NULL
+		 AND EXISTS (
+			SELECT 1
+			FROM dbo.SC_ORGANIGRAMA_ESTRUCTURAL_JEFES_UNIDADES AS J
+			INNER JOIN dbo.GEN_EMPLEADO AS GE
+				ON GE.CORR_EMPRESA = J.CORR_EMPRESA
+			   AND GE.CORR_EMPLEADO = J.CORR_EMPLEADO
+			   AND ISNULL(GE.ACTIVO_EMPLEADO, 0) = 1
+			INNER JOIN dbo.GEN_PERSONA_USUARIO AS PU
+				ON PU.CORR_PERSONA = GE.CORR_PERSONA
+			INNER JOIN Creador AS C
+				ON UPPER(LTRIM(RTRIM(PU.LOGIN_SISTEMA))) = UPPER(C.LOGIN_CREADOR)
+			WHERE J.CORR_EMPRESA = @CORR_EMPRESA
+			  AND J.CORR_UNIDAD = UC.CORR_UNIDAD
+			  AND J.ACTIVO = 1
+			  AND (J.FECHA_FIN IS NULL OR J.FECHA_FIN >= CAST(GETDATE() AS DATE))
+		 )
+		THEN UC.CORR_UNIDAD_PADRE
+		ELSE UC.CORR_UNIDAD
+	END AS CORR_UNIDAD
+	FROM UnidadCreador AS UC
+)
+SELECT DISTINCT LTRIM(RTRIM(PU.LOGIN_SISTEMA)) AS LOGIN_JI
+FROM UnidadJi AS U
+INNER JOIN dbo.SC_ORGANIGRAMA_ESTRUCTURAL_JEFES_UNIDADES AS J
+	ON J.CORR_EMPRESA = @CORR_EMPRESA
+   AND J.CORR_UNIDAD = U.CORR_UNIDAD
+   AND J.ACTIVO = 1
+   AND (J.FECHA_FIN IS NULL OR J.FECHA_FIN >= CAST(GETDATE() AS DATE))
+INNER JOIN dbo.GEN_EMPLEADO AS GE
+	ON GE.CORR_EMPRESA = J.CORR_EMPRESA
+   AND GE.CORR_EMPLEADO = J.CORR_EMPLEADO
+   AND ISNULL(GE.ACTIVO_EMPLEADO, 0) = 1
+INNER JOIN dbo.GEN_PERSONA_USUARIO AS PU
+	ON PU.CORR_PERSONA = GE.CORR_PERSONA
+WHERE NULLIF(LTRIM(RTRIM(PU.LOGIN_SISTEMA)), N'') IS NOT NULL;", p);
+
+                while (readerJi.Read())
+                {
+                    var login = readerJi["LOGIN_JI"]?.ToString()?.Trim();
+                    if (!string.IsNullOrWhiteSpace(login)
+                        && !dto.LOGINS_JI.Exists(x =>
+                            string.Equals(x, login, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        dto.LOGINS_JI.Add(login);
+                    }
+                }
+                readerJi.Close();
             }
             finally
             {

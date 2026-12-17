@@ -5,7 +5,7 @@ import { DxButtonModule } from 'devextreme-angular/ui/button';
 import { DxLoadIndicatorModule } from 'devextreme-angular/ui/load-indicator';
 import { DxPopoverModule } from 'devextreme-angular/ui/popover';
 import { DxScrollViewModule } from 'devextreme-angular/ui/scroll-view';
-import { Subject, takeUntil } from 'rxjs';
+import { Subject, take, takeUntil } from 'rxjs';
 import { GenNotificacionService, GenNotificacionItem } from 'src/app/services/gen-notificacion.service';
 import {
   NotificationMessageDto,
@@ -28,6 +28,7 @@ export class NotificationBellComponent implements OnInit, OnDestroy {
   private readonly destroy$ = new Subject<void>();
   private readonly pageSize = 20;
   private syncInFlight = false;
+  private esUsuarioThCache: Promise<boolean> | null = null;
 
   constructor(
     private api: GenNotificacionService,
@@ -80,10 +81,90 @@ export class NotificationBellComponent implements OnInit, OnDestroy {
     }
 
     const url = (item.URL_DESTINO || '').trim();
-    if (this.esUrlInternaValida(url)) {
+    const destino = await this.resolverDestinoClick(item, url);
+    if (this.esUrlInternaValida(destino)) {
       this.panelVisible = false;
-      void this.router.navigateByUrl(url);
+      void this.router.navigateByUrl(destino);
     }
+  }
+
+  // Qué hace: Envía al usuario de Talento Humano a la bandeja TH con la requisición seleccionada.
+  // Cómo lo hace: Si el aviso es de requisición y la sesión pertenece a TH o a una unidad hija, arma /sc-bandeja-th?corr=&tipo=REQUISICION. El resto conserva URL_DESTINO.
+  private async resolverDestinoClick(item: GenNotificacionItem, url: string): Promise<string> {
+    const corr = this.corrRequisicionNotificacion(url, item);
+    if (!corr || !(await this.consultarEsUsuarioTh())) {
+      return url;
+    }
+
+    return `/sc-bandeja-th?corr=${corr}&tipo=REQUISICION`;
+  }
+
+  private consultarEsUsuarioTh(): Promise<boolean> {
+    if (!this.esUsuarioThCache) {
+      this.esUsuarioThCache = new Promise((resolve) => {
+        this.api
+          .esUsuarioTh()
+          .pipe(take(1))
+          .subscribe({
+            next: (res) => resolve(!!res?.Result && (res.Data === true || res.Data === 1)),
+            error: () => {
+              this.esUsuarioThCache = null;
+              resolve(false);
+            },
+          });
+      });
+    }
+
+    return this.esUsuarioThCache;
+  }
+
+  // Qué hace: Obtiene el correlativo solo cuando el aviso corresponde a una requisición de personal.
+  // Cómo lo hace: Lee REQ-{corr}, /sc-requisicion-personal?corr= o tipo=REQUISICION, y descarta movimientos, candidatos, dictámenes y expedientes.
+  private corrRequisicionNotificacion(url: string, item: GenNotificacionItem): number {
+    if (!url) {
+      return 0;
+    }
+
+    const titulo = (item?.TITULO || '').toLowerCase();
+    const separador = url.indexOf('?');
+    const path = (separador >= 0 ? url.slice(0, separador) : url).replace(/\/+$/, '').toLowerCase();
+    const params = new URLSearchParams(separador >= 0 ? url.slice(separador + 1) : '');
+    const tipo = (params.get('tipo') || '').trim().toUpperCase();
+    const corrQuery = Number(params.get('corr') || 0);
+    const segmento = (path.split('/').pop() || '').toUpperCase();
+
+    if (
+      tipo === 'MOVIMIENTO' ||
+      tipo === 'MOVIMIENTOS' ||
+      tipo === 'CANDIDATO' ||
+      tipo === 'CANDIDATOS' ||
+      tipo === 'EXPEDIENTE' ||
+      segmento.startsWith('MOV-') ||
+      segmento.startsWith('CAN-') ||
+      segmento.startsWith('SOL-')
+    ) {
+      return 0;
+    }
+
+    if (titulo.includes('dictamen') || (titulo.includes('expediente') && !path.endsWith('/sc-requisicion-personal'))) {
+      return 0;
+    }
+
+    if (segmento.startsWith('REQ-')) {
+      const corr = Number(segmento.slice(4));
+      return corr > 0 ? corr : 0;
+    }
+
+    if (
+      corrQuery > 0 &&
+      (path.endsWith('/sc-requisicion-personal') ||
+        tipo === 'REQUISICION' ||
+        tipo === 'REQUISICIONES')
+    ) {
+      return corrQuery;
+    }
+
+    return 0;
   }
 
   trackByNotif(_: number, item: GenNotificacionItem): string {

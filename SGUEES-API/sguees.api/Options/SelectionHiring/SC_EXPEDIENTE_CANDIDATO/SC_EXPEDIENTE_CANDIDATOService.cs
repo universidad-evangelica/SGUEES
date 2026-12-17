@@ -207,8 +207,7 @@ namespace SGUEES.Services
 		}
 
 		/// <summary>
-		/// Acción sin flujo: avisa al creador de la REQ y jefes activos de la unidad
-		/// (misma audiencia que bandeja actores · Candidatos).
+		/// Acción sin flujo: conserva LOGINS_DESTINO y suma JU, JI o creador y observadores de la requisición.
 		/// </summary>
 		// Qué hace: Valida la sesión empresarial y delega la actualización de datos de persona al repositorio.
 		// Cómo lo hace: Comprueba CORR_EMPRESA y llama a _repo.ActualizarPersonaDatosAsync.
@@ -258,10 +257,10 @@ namespace SGUEES.Services
 			var puesto = string.IsNullOrWhiteSpace(dto.NOMBRE_PUESTO) ? "—" : dto.NOMBRE_PUESTO.Trim();
 			var unidad = string.IsNullOrWhiteSpace(dto.NOMBRE_UNIDAD) ? "—" : dto.NOMBRE_UNIDAD.Trim();
 
-			var titulo = $"En selección · expediente #{corrExp}";
+			var titulo = $"Expediente #{corrExp} - Candidato en proceso de selección";
 			var mensaje = corrReq > 0
-				? $"{nombre} pasó a proceso de selección. REQ #{corrReq} · {puesto} ({unidad})."
-				: $"{nombre} pasó a proceso de selección.";
+				? $"{nombre} avanzó a expediente y quedó en proceso de selección. REQ #{corrReq} · {puesto} ({unidad})."
+				: $"{nombre} avanzó a expediente y quedó en proceso de selección.";
 
 			string urlDestino = null;
 			if (corrReq > 0)
@@ -282,13 +281,10 @@ namespace SGUEES.Services
 			}
 
 			var destinatarios = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-			foreach (var login in dto.LOGINS_DESTINO ?? Enumerable.Empty<string>())
-			{
-				if (!string.IsNullOrWhiteSpace(login))
-				{
-					destinatarios.Add(login.Trim());
-				}
-			}
+			AgregarLogins(destinatarios, dto.LOGINS_DESTINO);
+			AgregarLogins(destinatarios, dto.LOGINS_JU);
+			AgregarJiOCreador(destinatarios, dto.LOGINS_JI, dto.LOGINS_JU, dto.LOGINS_CREADOR);
+			AgregarLogins(destinatarios, dto.LOGINS_OBSERVADOR);
 
 			destinatarios.Remove(loginActor);
 			if (destinatarios.Count == 0)
@@ -306,6 +302,59 @@ namespace SGUEES.Services
 					urlDestino: urlDestino,
 					usuarioCrea: loginActor,
 					estacionCrea: "API");
+			}
+		}
+
+		private static void AgregarLogins(HashSet<string> destinatarios, IEnumerable<string> logins)
+		{
+			foreach (var login in logins ?? Enumerable.Empty<string>())
+			{
+				if (!string.IsNullOrWhiteSpace(login))
+				{
+					destinatarios.Add(login.Trim());
+				}
+			}
+		}
+
+		private static bool ContieneLogin(IEnumerable<string> logins, string login)
+		{
+			if (string.IsNullOrWhiteSpace(login))
+			{
+				return false;
+			}
+
+			foreach (var item in logins ?? Enumerable.Empty<string>())
+			{
+				if (string.Equals(item?.Trim(), login.Trim(), StringComparison.OrdinalIgnoreCase))
+				{
+					return true;
+				}
+			}
+
+			return false;
+		}
+
+		private static void AgregarJiOCreador(
+			HashSet<string> destinatarios,
+			IEnumerable<string> loginsJi,
+			IEnumerable<string> loginsJu,
+			IEnumerable<string> loginsCreador)
+		{
+			var agregoJi = false;
+			foreach (var login in loginsJi ?? Enumerable.Empty<string>())
+			{
+				if (string.IsNullOrWhiteSpace(login) || ContieneLogin(loginsJu, login))
+				{
+					continue;
+				}
+
+				destinatarios.Add(login.Trim());
+				agregoJi = true;
+			}
+
+			if (!agregoJi)
+			{
+				AgregarLogins(destinatarios, loginsCreador);
 			}
 		}
 

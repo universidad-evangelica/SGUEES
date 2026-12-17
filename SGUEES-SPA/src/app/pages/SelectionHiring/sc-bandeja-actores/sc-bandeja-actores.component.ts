@@ -2,7 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import CustomStore from 'devextreme/data/custom_store';
 import { confirm } from 'devextreme/ui/dialog';
-import { lastValueFrom } from 'rxjs';
+import { catchError, forkJoin, lastValueFrom, of } from 'rxjs';
 
 import { CBaseComponent } from 'src/app/FxAPI/CBaseComponent.component';
 import { NotifyType } from 'src/app/shared/models/NotifyType';
@@ -77,8 +77,8 @@ export class ScBandejaActoresComponent extends CBaseComponent implements OnInit 
 	unidadesFiltro: Array<{ VALUE: string; TEXT: string }> = [{ VALUE: 'TODOS', TEXT: 'Todas' }];
 
 	readonly remoteOperations = { paging: true, sorting: true, filtering: false };
-	readonly pageSize = 10;
-	readonly allowedPageSizes: (number | 'all')[] = [10, 15, 30, 'all'];
+	readonly pageSize = 15;
+	readonly allowedPageSizes: (number | 'all')[] = [10, 15, 25, 50, 'all'];
 
 	private requisicionesStore: CustomStore | null = null;
 	private candidatosStore: CustomStore | null = null;
@@ -104,6 +104,7 @@ export class ScBandejaActoresComponent extends CBaseComponent implements OnInit 
 		this.procesarParametrosRuta();
 		this.cargarUnidades();
 		this.cargarKpis();
+		this.cargarConteosPestanas();
 		this.configurarDataSource();
 	}
 
@@ -203,69 +204,51 @@ export class ScBandejaActoresComponent extends CBaseComponent implements OnInit 
 		this.panelTab = tab;
 	}
 
-	accionVerDetalle(): void {
+	// Qué hace: Abre el modal de detalle del registro sin salir de la bandeja.
+	// Cómo lo hace: Fija el ítem seleccionado (grilla o panel) y muestra el dx-popup de vista rápida.
+	accionVerDetalle(item?: ScBandejaActoresItem, e?: { event?: Event }): void {
+		e?.event?.stopPropagation();
+		if (item) {
+			this.selectedItem = { ...item, HISTORIAL: item.HISTORIAL ? [...item.HISTORIAL] : [] };
+		}
 		if (!this.selectedItem) {
 			return;
 		}
-
-		if (this.selectedItem.TIPO === 'CANDIDATO') {
-			this.popupDetalleVisible = true;
-			return;
-		}
-
-		if (this.selectedItem.TIPO === 'REQUISICION' && this.selectedItem.CORR_REQUISICION_PERSONAL) {
-			if (!this.tienePermisoLectura('/sc-requisicion-personal')) {
-				this.notifyFx(
-					'No tiene permiso de lectura en Requisición de personal.',
-					NotifyType.Warning,
-					{ raw: true }
-				);
-				return;
-			}
-			void this.navRouter.navigate(['/sc-requisicion-personal'], {
-				queryParams: { corr: this.selectedItem.CORR_REQUISICION_PERSONAL },
-			});
-			return;
-		}
-
-		if (this.selectedItem.TIPO === 'MOVIMIENTO' && this.selectedItem.CORR_MOVIMIENTO_PERSONAL) {
-			if (!this.tienePermisoLectura('/sc-movimiento-personal')) {
-				this.notifyFx(
-					'No tiene permiso de lectura en Movimiento de personal.',
-					NotifyType.Warning,
-					{ raw: true }
-				);
-				return;
-			}
-			void this.navRouter.navigate(['/sc-movimiento-personal'], {
-				queryParams: { corr: this.selectedItem.CORR_MOVIMIENTO_PERSONAL },
-			});
-			return;
-		}
-
-		if (this.selectedItem.CORR_EXPEDIENTE_CANDIDATO) {
-			if (!this.tienePermisoLectura('/sc-expediente-candidato')) {
-				this.notifyFx(
-					'No tiene permiso de lectura en Expediente de candidato.',
-					NotifyType.Warning,
-					{ raw: true }
-				);
-				return;
-			}
-			void this.navRouter.navigate(['/sc-expediente-candidato'], {
-				queryParams: { corr: this.selectedItem.CORR_EXPEDIENTE_CANDIDATO },
-			});
-			return;
-		}
-
-		this.notifyFx('No hay ruta de detalle disponible para este ítem.', NotifyType.Warning, {
-			raw: true,
-		});
+		this.popupDetalleVisible = true;
 	}
 
-	private tienePermisoLectura(urlOpcion: string): boolean {
-		const permisos = this.appInfoService.getPermiso(urlOpcion);
-		return typeof permisos === 'string' && permisos.includes('R');
+	tituloDetalleModal(): string {
+		if (this.selectedItem?.TIPO === 'CANDIDATO') {
+			return 'Detalle del candidato:';
+		}
+		if (this.selectedItem?.TIPO === 'MOVIMIENTO') {
+			return 'Detalle del movimiento:';
+		}
+		return 'Detalle de la requisición:';
+	}
+
+	// Qué hace: Calcula el texto de plazas disponibles para el modal de detalle.
+	getPlazasDisponiblesText(): string {
+		const total = Number(this.selectedItem?.CANTIDAD_PLAZAS) || 0;
+		const cubiertas = Number(this.selectedItem?.PLAZAS_CUBIERTAS) || 0;
+		const disponibles = Math.max(0, total - cubiertas);
+		if (disponibles === 1) {
+			return '1 plaza disponible';
+		}
+		if (disponibles > 1) {
+			return `${disponibles} plazas disponibles`;
+		}
+		return total > 0 ? 'Plazas cubiertas' : '—';
+	}
+
+	// Qué hace: Calcula el porcentaje de plazas cubiertas para la barra del modal.
+	getPorcentajePlazas(): number {
+		const total = Number(this.selectedItem?.CANTIDAD_PLAZAS) || 0;
+		const cubiertas = Number(this.selectedItem?.PLAZAS_CUBIERTAS) || 0;
+		if (total <= 0) {
+			return 0;
+		}
+		return Math.min(100, Math.round((cubiertas / total) * 100));
 	}
 
 	accionVerFlujo(): void {
@@ -946,6 +929,29 @@ export class ScBandejaActoresComponent extends CBaseComponent implements OnInit 
 				this.totalUnidadesApi = Number(data.TOTAL_UNIDADES) || this.totalUnidadesApi;
 				this.recalcularKpisLocal();
 			},
+		});
+	}
+
+	// Qué hace: Precarga los conteos de Candidatos y Movimientos al iniciar la bandeja sin esperar a que el usuario abra cada pestaña.
+	// Cómo lo hace: Dispara getCandidatos y getMovimientos en paralelo con PAGE_SIZE 1 vía forkJoin y actualiza los totales y KPIs locales.
+	private cargarConteosPestanas(): void {
+		forkJoin({
+			candidatos: this.service
+				.getCandidatos({ PAGE: 1, PAGE_SIZE: 1 })
+				.pipe(catchError(() => of(null))),
+			movimientos: this.service
+				.getMovimientos({ PAGE: 1, PAGE_SIZE: 1 })
+				.pipe(catchError(() => of(null))),
+		}).subscribe(({ candidatos, movimientos }) => {
+			if (candidatos?.Result) {
+				const rows = Array.isArray(candidatos.Data) ? candidatos.Data : [];
+				this.totalCandidatosApi = candidatos.RowsAffected || rows.length;
+			}
+			if (movimientos?.Result) {
+				const rows = Array.isArray(movimientos.Data) ? movimientos.Data : [];
+				this.totalMovimientosApi = movimientos.RowsAffected || rows.length;
+			}
+			this.recalcularKpisLocal();
 		});
 	}
 
