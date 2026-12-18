@@ -1,0 +1,127 @@
+<main class="oferta-workspace">
+ <header><div class="eyebrow">Académicos / Matrícula</div><h1>Oferta académica</h1><p>Configura las asignaturas que se impartirán en cada período, con sus horarios y carreras participantes.</p></header>
+ <nav class="workspace-tabs"><span class="selected">Asignaturas ofertadas</span></nav>
+ <section class="panel selection-panel" *ngIf="!draft">
+  <div class="selection-heading"><div><h2>Configurar oferta</h2><p>Elige el período, la carrera y después la asignatura.</p></div><span class="step-indicator">Paso {{pasoActual+1}} de 3</span></div>
+  <nav class="selection-steps" aria-label="Selección de oferta">
+   <button *ngFor="let etapa of etapas;let i=index" type="button" [class.current]="pasoActual===i" [class.completed]="i===0 ? !!filtro.CICLO : i===1 ? !!filtro.CARRERA : !!filtro.ASIGNATURA" [attr.aria-current]="pasoActual===i ? 'step' : null" [disabled]="busy || (i>0 && !filtro.CICLO) || (i>1 && !filtro.CARRERA)" (click)="irPaso(i)">
+    <span class="step-number">{{i+1}}</span><span><strong>{{etapa.titulo}}</strong><small>{{etapa.detalle}}</small></span>
+   </button>
+  </nav>
+  <div class="selection-context" *ngIf="filtro.CICLO" aria-label="Contexto seleccionado">
+   <span><i class="dx-icon dx-icon-home" aria-hidden="true"></i>{{nombreSeleccion('SEDE')}}</span>
+   <span><i class="dx-icon dx-icon-event" aria-hidden="true"></i>{{nombreSeleccion('CICLO')}}</span>
+   <span *ngIf="filtro.CARRERA"><i class="dx-icon dx-icon-education" aria-hidden="true"></i>{{nombreSeleccion('CARRERA')}}</span>
+  </div>
+  <div *ngIf="pasoActual===0" class="selection-content">
+   <h3>Selecciona el período académico</h3>
+   <div class="filters">
+    <label *ngFor="let paso of pasos.slice(0,3);let i=index">{{paso.nombre}}
+     <dx-select-box [dataSource]="opciones[paso.tipo]" valueExpr="ID" displayExpr="NOMBRE" [(value)]="filtro[paso.campo]" [showClearButton]="true" [searchEnabled]="true" [disabled]="busy || (i>0 && !filtro[pasos[i-1].campo])" placeholder="Seleccionar..." (onValueChanged)="$event.event && cambiar(i)"></dx-select-box>
+    </label>
+   </div>
+   <p *ngIf="!busy && !opciones.SEDES.length" role="status">No hay sedes con carreras participantes en períodos habilitados. Revise Ciclos académicos por área.</p>
+   <p class="calendar-note" *ngIf="periodo"><i class="dx-icon dx-icon-event" aria-hidden="true"></i>Calendario: {{periodo.FECHA_INICIO | date:'dd/MM/yyyy'}} – {{periodo.FECHA_FIN | date:'dd/MM/yyyy'}}</p>
+   <div class="actions selection-actions"><dx-button text="Continuar a carrera" icon="chevronnext" type="default" [disabled]="busy || !filtro.CICLO" (onClick)="irPaso(1)"></dx-button></div>
+  </div>
+  <div *ngIf="pasoActual===1" class="selection-content">
+   <h3>Elige la carrera</h3>
+   <div class="filters career-filters">
+    <label *ngFor="let paso of pasos.slice(3,5);let i=index">{{paso.nombre}}
+     <dx-select-box [dataSource]="opciones[paso.tipo]" valueExpr="ID" displayExpr="NOMBRE" [(value)]="filtro[paso.campo]" [showClearButton]="true" [searchEnabled]="true" [disabled]="busy || !filtro[pasos[i+2].campo]" placeholder="Seleccionar..." (onValueChanged)="$event.event && cambiar(i+3)"></dx-select-box>
+    </label>
+   </div>
+   <div class="actions selection-actions"><dx-button text="Anterior" icon="chevronprev" [disabled]="busy" (onClick)="irPaso(0)"></dx-button><dx-button text="Buscar asignatura" icon="chevronnext" type="default" [disabled]="busy || !filtro.CARRERA" (onClick)="irPaso(2)"></dx-button></div>
+  </div>
+  <div *ngIf="pasoActual===2" class="selection-content">
+   <div class="subject-heading"><div><h3>Selecciona una asignatura</h3><p>Busca por nombre y selecciona una fila para consultar sus ofertas.</p></div><span>{{opciones.ASIGNATURAS.length}} asignaturas</span></div>
+   <dx-data-grid class="subject-grid" keyExpr="ID" [dataSource]="opciones.ASIGNATURAS" [selectedRowKeys]="asignaturasSeleccionadas" (onSelectionChanged)="seleccionarAsignatura($event)" [disabled]="busy" [showBorders]="false" [showRowLines]="true" [columnAutoWidth]="true" [wordWrapEnabled]="true" height="310" noDataText="No hay asignaturas activas para esta carrera.">
+    <dxo-selection mode="single"></dxo-selection><dxo-search-panel [visible]="true" [width]="300" placeholder="Buscar asignatura..."></dxo-search-panel><dxo-paging [pageSize]="10"></dxo-paging><dxo-pager [visible]="true" [showInfo]="true"></dxo-pager><dxo-scrolling showScrollbar="always"></dxo-scrolling>
+    <dxi-column dataField="NOMBRE" caption="Asignatura" [minWidth]="260"></dxi-column><dxi-column dataField="NOMBRE_PERIODO" caption="Periodicidad" [width]="140"></dxi-column><dxi-column dataField="NOMBRE_MODALIDAD" caption="Modalidad" cellTemplate="modalidad" [width]="190"></dxi-column>
+    <div *dxTemplate="let cell of 'modalidad'"><span [class.warning]="!cell.value">{{cell.value || 'Pendiente de configurar'}}</span></div>
+   </dx-data-grid>
+   <div class="actions selection-actions"><dx-button text="Anterior" icon="chevronprev" [disabled]="busy" (onClick)="irPaso(1)"></dx-button><dx-button *ngIf="materia" text="Ver todas las ofertas de la carrera" [disabled]="busy" (onClick)="seleccionarAsignatura({selectedRowKeys:[]})"></dx-button></div>
+  </div>
+ </section>
+ <section class="panel selected-subject" *ngIf="materia && !draft">
+  <div><span class="eyebrow">Asignatura seleccionada</span><h2>{{materia.NOMBRE}}</h2><p>{{materia.NOMBRE_PERIODO}} · {{materia.NOMBRE_MODALIDAD || 'Sin modalidad registrada'}}</p></div>
+  <p *ngIf="ofertaSeleccionada" role="status">Esta asignatura ya está incluida en la oferta del período. Edite la configuración existente para cambiar sus horarios o asignaturas compartidas.</p>
+  <p *ngIf="!materia.NOMBRE_MODALIDAD" class="warning" role="status">Complete la modalidad de esta asignatura antes de crear una oferta.</p>
+ </section>
+ <div class="selection-context editor-context" *ngIf="draft"><span>{{nombreSeleccion('SEDE')}}</span><span>{{nombreSeleccion('CICLO')}}</span><span>{{nombreSeleccion('CARRERA')}}</span></div>
+ <ng-container *ngIf="!draft">
+  <section class="panel actions-panel" *ngIf="filtro.CICLO">
+   <dx-button text="Ofertar asignatura" icon="add" type="default" [height]="44" [width]="190" [visible]="permiteAdd && !!materia && !ofertaSeleccionada" [disabled]="!puedeCrear" (onClick)="nuevo()"></dx-button>
+   <dx-button text="Actualizar" icon="refresh" [height]="44" [disabled]="busy || !filtro.CICLO" (onClick)="actualizar()"></dx-button>
+   <span *ngIf="busy" role="status">Actualizando…</span>
+  </section>
+  <section class="panel list-panel" *ngIf="filtro.CICLO">
+   <div class="list-heading"><h2>Asignaturas ofertadas</h2><span>{{ofertas.length}} registros</span></div>
+   <p *ngIf="!filtro.CICLO">Seleccione un período para consultar sus ofertas. Para crear una oferta, elija también una carrera y una asignatura.</p>
+   <dx-data-grid [dataSource]="ofertas" [showBorders]="true" [showRowLines]="true" [columnAutoWidth]="true" [wordWrapEnabled]="true" height="min(590px,65vh)" [noDataText]="ofertasConsultadas ? 'No hay ofertas para los filtros seleccionados.' : 'Actualice para consultar las ofertas.'">
+    <dxo-search-panel [visible]="true" placeholder="Buscar oferta o asignatura..."></dxo-search-panel><dxo-filter-row [visible]="true"></dxo-filter-row>
+    <dxo-paging [pageSize]="25"></dxo-paging><dxo-pager [visible]="true" [showPageSizeSelector]="true" [allowedPageSizes]="[10,25,50]" [showInfo]="true"></dxo-pager>
+    <dxo-scrolling showScrollbar="always"></dxo-scrolling>
+    <dxi-column caption="Acciones" cellTemplate="acciones" [width]="110" [allowSorting]="false"></dxi-column>
+    <dxi-column dataField="NOMBRE_ASIGNATURA" caption="Asignatura" [minWidth]="240"></dxi-column>
+    <dxi-column dataField="NOMBRE_CARRERA" caption="Carrera de origen" [minWidth]="200"></dxi-column>
+    <dxi-column dataField="NOMBRE_MODALIDAD" caption="Modalidad" [width]="140"></dxi-column>
+    <dxi-column dataField="FECHA_INICIO" caption="Inicio" dataType="date" format="dd/MM/yyyy" [width]="110"></dxi-column>
+    <dxi-column dataField="FECHA_FIN" caption="Fin" dataType="date" format="dd/MM/yyyy" [width]="110"></dxi-column>
+    <dxi-column dataField="NOMBRE_AULA" caption="Aula principal" [minWidth]="180"></dxi-column>
+    <dxi-column dataField="CUPO" caption="Cupo" [width]="80"></dxi-column>
+    <dxi-column dataField="CANT_HORARIOS" caption="Horarios" [width]="90"></dxi-column>
+    <dxi-column dataField="CANT_COMPARTIDAS" caption="Compartidas" [width]="110"></dxi-column>
+    <dxi-column dataField="ACTIVO" caption="Activo" dataType="boolean" [width]="90"></dxi-column>
+    <div *dxTemplate="let cell of 'acciones'" class="actions"><dx-button [text]="permiteEdit ? 'Editar' : 'Ver'" [icon]="permiteEdit ? 'edit' : 'search'" stylingMode="text" [disabled]="busy" (onClick)="ver(cell.data)"></dx-button></div>
+   </dx-data-grid>
+  </section>
+ </ng-container>
+ <section class="panel editor" *ngIf="draft as d">
+  <h2>{{d.CORR_OFERTA ? (editable ? 'Editar oferta' : 'Consultar oferta') : 'Ofertar asignatura'}}</h2>
+  <p>{{d.NOMBRE_ASIGNATURA}} · {{d.NOMBRE_MODALIDAD}} · {{d.DURACION_MESES}} meses como máximo</p>
+  <nav class="editor-tabs" aria-label="Configuración de la oferta"><button *ngFor="let titulo of tabs;let i=index" type="button" [class.selected]="tabEditor===i" (click)="tabEditor=i">{{titulo}}<span *ngIf="i===1"> ({{d.HORARIOS.length}})</span><span *ngIf="i===2"> ({{d.COMPARTIDAS.length}})</span></button></nav>
+  <form #form="ngForm" (ngSubmit)="guardar()">
+   <div class="fields" [hidden]="tabEditor!==0">
+    <label>Fecha de inicio *<input type="date" name="inicio" [(ngModel)]="d.FECHA_INICIO" [min]="periodo?.FECHA_INICIO?.slice(0,10)" [max]="periodo?.FECHA_FIN?.slice(0,10)" required [disabled]="busy || !editable" (change)="proponerFin()"></label>
+    <label>Fecha de fin *<input type="date" name="fin" [(ngModel)]="d.FECHA_FIN" [min]="d.FECHA_INICIO" [max]="periodo?.FECHA_FIN?.slice(0,10)" required [disabled]="busy || !editable"></label>
+    <p class="wide hint">Puede utilizar una duración menor a la periodicidad. Las fechas deben estar dentro del calendario académico.</p>
+    <label>Aula principal *<dx-select-box [dataSource]="opciones.AULAS" valueExpr="ID" displayExpr="NOMBRE" [(value)]="d.CORR_AULA" [searchEnabled]="true" [disabled]="busy || !editable" placeholder="Seleccione un aula" (onValueChanged)="$event.event && aulaCambiada()"></dx-select-box></label>
+    <label>Cupo *<input type="number" name="cupo" [(ngModel)]="d.CUPO" min="1" max="100000" step="1" required [readOnly]="!d.CORR_OFERTA" [disabled]="busy || !editable"><small *ngIf="!d.CORR_OFERTA">Se toma de la capacidad del aula al guardar.</small></label>
+    <label class="check"><input type="checkbox" name="activo" [(ngModel)]="d.ACTIVO" [disabled]="busy || !editable"> Oferta activa</label>
+   </div>
+   <div [hidden]="tabEditor!==1">
+    <div class="actions"><dx-button text="Agregar horario" icon="add" [visible]="editable" [disabled]="busy || d.HORARIOS.length>=100" (onClick)="agregarHorario()"></dx-button></div>
+    <p class="hint">El aula principal se selecciona automáticamente en cada horario y puede cambiarla por otra. Se permite utilizar un aula de menor capacidad.</p>
+    <div class="profesor-comun" *ngIf="editable">
+     <label>Profesor para todos los horarios<dx-select-box [dataSource]="opciones.PROFESORES" valueExpr="ID" displayExpr="NOMBRE" [(value)]="profesorParaTodos" [searchEnabled]="true" [showClearButton]="true" placeholder="Seleccionar profesor" [disabled]="busy"></dx-select-box></label>
+     <div class="actions"><dx-button text="Aplicar a todos" icon="check" [disabled]="busy || !profesorParaTodos" (onClick)="aplicarProfesorATodos()"></dx-button></div>
+    </div>
+    <div class="schedule-scroll"><table><thead><tr><th>Día</th><th>Hora inicial</th><th>Hora final</th><th>Aula</th><th>Profesor</th><th>Acciones</th></tr></thead><tbody>
+     <tr *ngFor="let h of d.HORARIOS;let i=index">
+      <td><select [name]="'dia'+i" [(ngModel)]="h.DIA" [disabled]="busy || !editable"><option *ngFor="let dia of dias;let n=index" [ngValue]="n+1">{{dia}}</option></select></td>
+      <td><input type="time" [name]="'desde'+i" [(ngModel)]="h.HORA_INICIO" required [disabled]="busy || !editable" aria-label="Hora inicial"></td>
+      <td><input type="time" [name]="'hasta'+i" [(ngModel)]="h.HORA_FIN" required [disabled]="busy || !editable" aria-label="Hora final"></td>
+      <td><dx-select-box [dataSource]="opciones.AULAS" valueExpr="ID" displayExpr="NOMBRE" [value]="aulaHorario(h)" (onValueChanged)="$event.event && cambiarAulaHorario(h, $event.value)" [searchEnabled]="true" placeholder="Seleccione primero el aula principal" [disabled]="busy || !editable || !d.CORR_AULA"></dx-select-box></td>
+      <td><dx-select-box [dataSource]="opciones.PROFESORES" valueExpr="ID" displayExpr="NOMBRE" [(value)]="h.CORR_EMPLEADO" [showClearButton]="true" [searchEnabled]="true" placeholder="Sin profesor asignado" [disabled]="busy || !editable" [inputAttr]="{'aria-label':'Profesor del horario'}"></dx-select-box></td>
+      <td><div class="actions"><dx-button text="Quitar" icon="remove" stylingMode="text" [visible]="editable" [disabled]="busy" (onClick)="quitarHorario(i)"></dx-button></div></td>
+     </tr>
+    </tbody></table></div>
+   </div>
+   <div [hidden]="tabEditor!==2" class="shared-list">
+    <p>La relación se obtiene de Asignaturas comunes. Marque las asignaturas de otras carreras que participarán en esta oferta; cada una conserva su carrera de origen.</p>
+    <p *ngIf="!d.NOMBRE_ASIGNATURA_COMUN">Esta asignatura no tiene una asignatura común vinculada. Configure esa relación en Asignaturas comunes para compartirla con otras carreras.</p>
+    <div *ngIf="d.NOMBRE_ASIGNATURA_COMUN" class="common-info-scroll">
+     <table class="common-info-table">
+      <caption>Datos de la asignatura común</caption>
+      <thead><tr><th scope="col">Código</th><th scope="col">Asignatura común</th><th scope="col">Periodicidad</th><th scope="col">Duración</th><th scope="col">Estado</th></tr></thead>
+      <tbody><tr><td>{{d.CODIGO_ASIGNATURA_COMUN || '—'}}</td><td>{{d.NOMBRE_ASIGNATURA_COMUN}}</td><td>{{d.NOMBRE_PERIODO_COMUN || '—'}}</td><td>{{d.DURACION_MESES_COMUN != null ? d.DURACION_MESES_COMUN + (d.DURACION_MESES_COMUN === 1 ? ' mes' : ' meses') : '—'}}</td><td><span class="common-status" [class.inactive]="d.ACTIVO_ASIGNATURA_COMUN === false">{{d.ACTIVO_ASIGNATURA_COMUN == null ? '—' : d.ACTIVO_ASIGNATURA_COMUN ? 'Activa' : 'Inactiva'}}</span></td></tr></tbody>
+     </table>
+    </div>
+    <p *ngIf="d.NOMBRE_ASIGNATURA_COMUN && !opciones.COMPARTIDAS.length && !busy" role="status">No hay asignaturas compatibles vinculadas en Asignaturas comunes para este período, sede y modalidad.</p>
+    <label *ngFor="let opcion of opciones.COMPARTIDAS" class="check"><input type="checkbox" [ngModel]="d.COMPARTIDAS.includes(opcion.ID)" [ngModelOptions]="{standalone:true}" (ngModelChange)="compartir(opcion.ID,$event)" [disabled]="busy || !editable">{{opcion.NOMBRE}}</label>
+   </div>
+   <div class="actions footer-actions"><dx-button text="Guardar oferta" icon="save" type="default" [visible]="editable" [useSubmitBehavior]="true" [disabled]="busy || !!form.invalid"></dx-button><dx-button [text]="editable ? 'Cancelar' : 'Volver'" [disabled]="busy" (onClick)="cancelar()"></dx-button><span *ngIf="busy" role="status">Procesando…</span></div>
+  </form>
+ </section>
+</main>
