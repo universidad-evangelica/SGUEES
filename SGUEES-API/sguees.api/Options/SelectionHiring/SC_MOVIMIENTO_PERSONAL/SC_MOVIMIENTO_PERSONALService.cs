@@ -534,6 +534,7 @@ namespace SGUEES.Services
 			var p = new List<CParameter>
 			{
 				new() { ParameterName = "CORR_EMPRESA", Value = xWhere.CORR_EMPRESA, DbType = System.Data.DbType.Int32 },
+				new() { ParameterName = "LOGIN_SISTEMA", Value = xWhere.LOGIN_SISTEMA ?? string.Empty, DbType = System.Data.DbType.String },   
 			};
 
 			return await _repo.GetModalidadesAsync(p);

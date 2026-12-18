@@ -224,6 +224,7 @@ namespace SGUEES.Controllers
 			[FromQuery] SC_MOVIMIENTO_PERSONALParam Data)
 		{
 			Data.CORR_EMPRESA = GetCorrEmpresa();
+			Data.LOGIN_SISTEMA = GetUsuario(); 
 			return await _service.GetModalidadesAsync(Data);
 		}
 
