@@ -14,4 +14,16 @@ namespace SGUEES.Models
 		public string LOGIN_CREADOR { get; set; }
 		public List<string> LOGINS_PENDIENTES { get; set; } = new List<string>();
 	}
+
+	/// <summary>
+	/// JU, JI, creador y observadores de la requisición ligada a un movimiento.
+	/// Sin requisición, JU y creador salen de la unidad y de USUARIO_CREA del movimiento.
+	/// </summary>
+	public class SC_MOVIMIENTO_AUDIENCIA_NOTIF_DTO
+	{
+		public string LOGIN_CREADOR { get; set; }
+		public List<string> LOGINS_JU { get; set; } = new List<string>();
+		public List<string> LOGINS_JI { get; set; } = new List<string>();
+		public List<string> LOGINS_OBSERVADOR { get; set; } = new List<string>();
+	}
 }

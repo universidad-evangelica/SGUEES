@@ -15,6 +15,8 @@ namespace SGUEES.Models
 		public string DESCRIPCION_ESTADO { get; set; }
 		public string LOGIN_CREADOR { get; set; }
 		public List<string> LOGINS_PENDIENTES { get; set; } = new List<string>();
+		public List<string> LOGINS_JU { get; set; } = new List<string>();
+		public List<string> LOGINS_JI { get; set; } = new List<string>();
 
 		// Qué hace: Almacena los datos enriquecidos de la requisición y del autorizador para el correo.
 		// Cómo lo hace: Propiedades de lectura/escritura mapeadas desde la vista de requisición y SEG_USUARIO.

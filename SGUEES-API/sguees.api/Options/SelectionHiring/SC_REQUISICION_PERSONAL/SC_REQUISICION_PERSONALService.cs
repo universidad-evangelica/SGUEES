@@ -235,8 +235,11 @@ namespace SGUEES.Services
         /// <summary>
         /// Mapea SEG_FLUJO → GEN_NOTIFICACION:
         /// título = Nombre tipo + #corr + Estado; mensaje = Descripción del estado.
-        /// Destinos: Enviar/Aprobar → pendientes del paso actual; Devolver/Rechazar → solo creador.
-        /// Tras JU→GG: también observadores (documento + corr), excluyendo aprobadores GG.
+        /// Aprobado JU: pendientes (GG) + creador + observadores.
+        /// Aprobado GG con creador JU: solo creador + observadores.
+        /// Aprobado GG: JU + JI o creador + observadores.
+        /// Enviar, devolver, rechazar y Aprobado JI conservan la audiencia anterior.
+        /// Siempre se excluye al actor.
         /// </summary>
         private async Task NotificarDesdeFlujoAsync(SC_REQUISICION_PERSONAL_AUTORIZAParam data, string loginActor)
         {
@@ -303,34 +306,35 @@ namespace SGUEES.Services
 
             var destinatarios = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var creador = dto.LOGIN_CREADOR?.Trim();
-            var loginsPendientesGg = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var aprobadoJu = data.OPERACION == 3 && EsEstadoAprobadoJu(nombreEstado);
+            var aprobadoGg = data.OPERACION == 3 && EsEstadoAprobadoGg(nombreEstado);
+            var creadorEsJu = !string.IsNullOrWhiteSpace(creador) && ContieneLogin(dto.LOGINS_JU, creador);
 
-            if (data.OPERACION == 4 || data.OPERACION == 5)
+            if (aprobadoJu)
             {
-                // Devolver / Rechazar: una sola campana al dueño del documento.
-                if (!string.IsNullOrWhiteSpace(creador))
-                {
-                    destinatarios.Add(creador);
-                }
+                AgregarLogins(destinatarios, dto.LOGINS_PENDIENTES);
+                AgregarLogin(destinatarios, creador);
+            }
+            else if (aprobadoGg && creadorEsJu)
+            {
+                // JU creó la requisición y GG la aprueba: solo el creador (ese JU) y los observadores.
+                AgregarLogin(destinatarios, creador);
+            }
+            else if (aprobadoGg)
+            {
+                AgregarLogins(destinatarios, dto.LOGINS_JU);
+                AgregarJiOCreador(destinatarios, dto.LOGINS_JI, dto.LOGINS_JU, creador);
+            }
+            else if (data.OPERACION != 4 && data.OPERACION != 5)
+            {
+                AgregarLogins(destinatarios, dto.LOGINS_PENDIENTES);
+                AgregarLogin(destinatarios, creador);
+                AgregarLogins(destinatarios, dto.LOGINS_JU);
             }
             else
             {
-                // Enviar / Aprobar: solo pendientes del paso actual.
-                foreach (var loginPendiente in dto.LOGINS_PENDIENTES ?? Enumerable.Empty<string>())
-                {
-                    if (!string.IsNullOrWhiteSpace(loginPendiente))
-                    {
-                        var login = loginPendiente.Trim();
-                        destinatarios.Add(login);
-                        loginsPendientesGg.Add(login);
-                    }
-                }
-
-                // Cierre de flujo (sin pendientes): avisar al creador.
-                if (destinatarios.Count == 0 && !string.IsNullOrWhiteSpace(creador))
-                {
-                    destinatarios.Add(creador);
-                }
+                AgregarLogin(destinatarios, creador);
+                AgregarLogins(destinatarios, dto.LOGINS_JU);
             }
 
             // No notificar al mismo usuario que acaba de ejecutar la acción.
@@ -355,8 +359,8 @@ namespace SGUEES.Services
                     estacionCrea: "API");
             }
 
-            // Solo JU → GG: aviso a observadores (defecto + req) → siempre bandeja TH.
-            if (data.OPERACION == 3 && EsEstadoAprobadoJu(nombreEstado))
+            // Aprobado JU o GG: observadores (defecto + requisición) que aún no recibieron este aviso.
+            if (aprobadoJu || aprobadoGg)
             {
                 await NotificarObservadoresJuAGgAsync(
                     data.CORR_EMPRESA,
@@ -364,13 +368,13 @@ namespace SGUEES.Services
                     titulo,
                     mensaje,
                     loginActor,
-                    loginsPendientesGg);
+                    destinatarios);
             }
         }
 
         /// <summary>
         /// Observadores defecto + de la requisición → bandeja TH (no documento).
-        /// Excluye actor y aprobadores GG (ya notificados por el flujo estándar).
+        /// Excluye actor y a quien ya recibió el aviso de esta transición.
         /// </summary>
         private async Task NotificarObservadoresJuAGgAsync(
             int corrEmpresa,
@@ -378,7 +382,7 @@ namespace SGUEES.Services
             string titulo,
             string mensaje,
             string loginActor,
-            HashSet<string> loginsPendientesGg)
+            HashSet<string> loginsYaNotificados)
         {
             if (corrEmpresa <= 0 || corrReq <= 0)
             {
@@ -416,9 +420,9 @@ namespace SGUEES.Services
             }
 
             observadores.Remove(loginActor);
-            foreach (var gg in loginsPendientesGg)
+            foreach (var yaNotificado in loginsYaNotificados ?? Enumerable.Empty<string>())
             {
-                observadores.Remove(gg);
+                observadores.Remove(yaNotificado);
             }
 
             if (observadores.Count == 0)
@@ -451,6 +455,80 @@ namespace SGUEES.Services
             var n = nombreEstado.Trim();
             return n.Equals("Aprobado JU", StringComparison.OrdinalIgnoreCase)
                 || n.Equals("Aprobada JU", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool EsEstadoAprobadoGg(string nombreEstado)
+        {
+            if (string.IsNullOrWhiteSpace(nombreEstado))
+            {
+                return false;
+            }
+
+            var n = nombreEstado.Trim();
+            return n.Equals("Aprobado GG", StringComparison.OrdinalIgnoreCase)
+                || n.Equals("Aprobada GG", StringComparison.OrdinalIgnoreCase)
+                || n.Equals("Aprobada", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static void AgregarLogin(HashSet<string> destinatarios, string login)
+        {
+            if (!string.IsNullOrWhiteSpace(login))
+            {
+                destinatarios.Add(login.Trim());
+            }
+        }
+
+        private static void AgregarLogins(HashSet<string> destinatarios, IEnumerable<string> logins)
+        {
+            foreach (var login in logins ?? Enumerable.Empty<string>())
+            {
+                AgregarLogin(destinatarios, login);
+            }
+        }
+
+        private static bool ContieneLogin(IEnumerable<string> logins, string login)
+        {
+            if (string.IsNullOrWhiteSpace(login))
+            {
+                return false;
+            }
+
+            foreach (var item in logins ?? Enumerable.Empty<string>())
+            {
+                if (string.Equals(item?.Trim(), login.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// JI distinto del JU. Si no hay un JI aparte, usa el creador de la requisición.
+        /// </summary>
+        private static void AgregarJiOCreador(
+            HashSet<string> destinatarios,
+            IEnumerable<string> loginsJi,
+            IEnumerable<string> loginsJu,
+            string creador)
+        {
+            var agregoJi = false;
+            foreach (var login in loginsJi ?? Enumerable.Empty<string>())
+            {
+                if (string.IsNullOrWhiteSpace(login) || ContieneLogin(loginsJu, login))
+                {
+                    continue;
+                }
+
+                destinatarios.Add(login.Trim());
+                agregoJi = true;
+            }
+
+            if (!agregoJi)
+            {
+                AgregarLogin(destinatarios, creador);
+            }
         }
 
         private static CResult ValidationError(string message)

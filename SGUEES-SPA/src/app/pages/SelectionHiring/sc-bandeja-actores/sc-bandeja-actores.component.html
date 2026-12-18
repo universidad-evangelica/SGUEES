@@ -20,7 +20,7 @@
 		</div>
 	</div>
 
-	<div class="bandeja-filtros-card">
+	<!--<div class="bandeja-filtros-card">
 		<div
 			class="bandeja-filtros"
 			[class.bandeja-filtros--sin-estado]="activeTab !== 'REQUISICIONES'"
@@ -97,7 +97,7 @@
 				</div>
 			</div>
 		</div>
-	</div>
+	</div>-->
 
 	<div class="bandeja-body" [class.bandeja-body--panel-open]="panelOpen">
 		<div class="bandeja-main">
@@ -119,14 +119,18 @@
 				dirigida a su usuario (<em>PROCESADO = 0</em>).
 			</div>
 
+			<!-- Mensaje informativo de la pestaña Candidatos -->
 			<div class="bandeja-standby" *ngIf="activeTab === 'CANDIDATOS'">
-				<strong>Candidatos:</strong> en proceso de selección pendientes de dictamen,
-				donde usted es jefe activo de la unidad solicitante.
+				<strong>Candidatos:</strong> registros pendientes visibles para
+				<strong>Jefe de Unidad, Jefe Inmediato o Creador</strong>; dejan de aparecer
+				una vez aprobados o dictaminados por un jefe o por Talento Humano.
 			</div>
 
+			<!-- Mensaje informativo de la pestaña Movimientos -->
 			<div class="bandeja-standby" *ngIf="activeTab === 'MOVIMIENTOS'">
-				<strong>Movimientos:</strong> ascensos y traslados desde cero con notificación
-				pendiente dirigida a su usuario.
+				<strong>Movimientos:</strong> registros pendientes visibles para
+				<strong>Jefe de Unidad, Jefe Inmediato o Creador</strong> (y notificaciones pendientes);
+				dejan de aparecer una vez aprobados por un jefe o por Talento Humano.
 			</div>
 
 			<div class="bandeja-grid-wrap">
@@ -138,6 +142,7 @@
 					[columnAutoWidth]="false"
 					[allowColumnReordering]="true"
 					[allowColumnResizing]="true"
+					[columnResizingMode]="'widget'"
 					[rowAlternationEnabled]="true"
 					[hoverStateEnabled]="true"
 					[focusedRowEnabled]="true"
@@ -148,6 +153,7 @@
 					(onRowClick)="onRowClick($event)"
 				>
 					<dxo-load-panel [enabled]="true"></dxo-load-panel>
+					<dxo-scrolling [mode]="'standard'" [showScrollbar]="'auto'"></dxo-scrolling>
 					<dxo-paging [pageSize]="pageSize"></dxo-paging>
 					<dxo-pager
 						[visible]="true"
@@ -155,49 +161,55 @@
 						[allowedPageSizes]="allowedPageSizes"
 						[showInfo]="true"
 					></dxo-pager>
-					<dxo-filter-row [visible]="!usaApiGrid"></dxo-filter-row>
-					<dxo-sorting mode="single"></dxo-sorting>
+					<dxo-filter-row [visible]="true" [applyFilter]="'auto'" [showOperationChooser]="true"></dxo-filter-row>
+					<dxo-header-filter [visible]="true"></dxo-header-filter>
+					<dxo-sorting mode="multiple"></dxo-sorting>
 
 					<dxi-column
 						dataField="TIPO"
 						caption="Tipo"
 						[width]="130"
+						[minWidth]="110"
 						cellTemplate="tipoCell"
 						[allowFiltering]="true"
 					></dxi-column>
-					<dxi-column dataField="CODIGO" caption="Código" [width]="120"></dxi-column>
+					<dxi-column dataField="CODIGO" caption="Código" [width]="120" [minWidth]="100"></dxi-column>
 					<dxi-column
 						dataField="SOLICITANTE"
 						caption="Solicitante"
-						[width]="250"
+						[width]="240"
+						[minWidth]="180"
 						cellTemplate="solCell"
 					></dxi-column>
-					<!-- motivo: Descripción / Puesto flexible que absorbe el ancho sobrante para no estirar Estado -->
 					<dxi-column
 						dataField="DESCRIPCION"
 						caption="Descripción / Puesto"
-						[minWidth]="220"
+						[width]="300"
+						[minWidth]="240"
 						cellTemplate="descCell"
 					></dxi-column>
 					<dxi-column
 						dataField="FECHA"
 						caption="Fecha"
+						dataType="date"
+						format="dd/MM/yyyy"
 						[width]="140"
+						[minWidth]="130"
 						cellTemplate="fechaCell"
 						sortOrder="desc"
 					></dxi-column>
-					<!-- motivo: Estado ajustado a 195px para margen limpio sin exceso de espacio -->
 					<dxi-column
 						dataField="ESTADO"
 						caption="Estado"
-						[width]="195"
+						[width]="210"
+						[minWidth]="200"
 						cellTemplate="estadoCell"
 						[alignment]="'center'"
 					></dxi-column>
-					<!-- motivo: Ancho ampliado a 115 para que el título 'Acciones' no se corte con puntos suspensivos -->
 					<dxi-column
 						caption="Acciones"
-						[width]="115"
+						[width]="140"
+						[minWidth]="120"
 						[allowFiltering]="false"
 						[allowSorting]="false"
 						cellTemplate="accionesCell"
@@ -227,6 +239,12 @@
 						<span [class]="estadoChipClass(cell.data)">{{ cell.data.ESTADO }}</span>
 					</div>
 					<div *dxTemplate="let cell of 'accionesCell'">
+						<dx-button
+							icon="eyeopen"
+							stylingMode="text"
+							hint="Ver detalle"
+							(onClick)="accionVerDetalle(cell.data, $event)"
+						></dx-button>
 						<dx-button
 							icon="overflow"
 							stylingMode="text"
@@ -276,107 +294,14 @@
 						<span [class]="estadoChipClass(selectedItem)">{{ selectedItem.ESTADO }}</span>
 					</div>
 
-					<div class="bandeja-meta-grid">
-						<div class="bandeja-meta">
-							<span class="bandeja-meta__label">Área solicitante</span>
-							<span class="bandeja-meta__value">{{ selectedItem.NOMBRE_UNIDAD || '—' }}</span>
-						</div>
-						<div class="bandeja-meta">
-							<span class="bandeja-meta__label">Solicitante</span>
-							<span class="bandeja-meta__value">{{ selectedItem.SOLICITANTE }}</span>
-						</div>
-						<div class="bandeja-meta">
-							<span class="bandeja-meta__label">Fecha</span>
-							<span class="bandeja-meta__value">{{ formatFecha(selectedItem.FECHA) }}</span>
-						</div>
-						<div class="bandeja-meta" *ngIf="selectedItem.NOMBRE_CANDIDATO">
-							<span class="bandeja-meta__label">Candidato</span>
-							<span class="bandeja-meta__value">
-								{{ selectedItem.NOMBRE_CANDIDATO }}
-								<small *ngIf="selectedItem.DUI_CANDIDATO"> · DUI {{ selectedItem.DUI_CANDIDATO }}</small>
-							</span>
-						</div>
-					</div>
-
-					<div class="bandeja-section" *ngIf="selectedItem.JUSTIFICACION">
-						<div class="bandeja-section__title">Descripción</div>
-						<p class="bandeja-section__text">{{ selectedItem.JUSTIFICACION }}</p>
+					<div class="bandeja-meta">
+						<span class="bandeja-meta__label">Fecha</span>
+						<span class="bandeja-meta__value">{{ formatFecha(selectedItem.FECHA) }}</span>
 					</div>
 
 					<div class="bandeja-section" *ngIf="selectedItem.MENSAJE_NOTIFICACION">
 						<div class="bandeja-section__title">Notificación</div>
 						<p class="bandeja-section__text">{{ selectedItem.MENSAJE_NOTIFICACION }}</p>
-					</div>
-
-					<div class="bandeja-section" *ngIf="selectedItem.OBSERVACION_DECISION">
-						<div class="bandeja-section__title">Observación del dictamen</div>
-						<p class="bandeja-section__text">{{ selectedItem.OBSERVACION_DECISION }}</p>
-					</div>
-
-					<div class="bandeja-fields" *ngIf="selectedItem.TIPO !== 'CANDIDATO'">
-						<div class="bandeja-field" *ngIf="selectedItem.NOMBRE_PUESTO">
-							<span class="bandeja-field__label">Puesto</span>
-							<span class="bandeja-field__value">{{ selectedItem.NOMBRE_PUESTO }}</span>
-						</div>
-						<div class="bandeja-field" *ngIf="selectedItem.NOMBRE_TIPO_CONTRATACION">
-							<span class="bandeja-field__label">Tipo de contratación</span>
-							<span class="bandeja-field__value">{{ selectedItem.NOMBRE_TIPO_CONTRATACION }}</span>
-						</div>
-						<div class="bandeja-field" *ngIf="selectedItem.NOMBRE_TIPO_MODALIDAD">
-							<span class="bandeja-field__label">Tipo de modalidad</span>
-							<span class="bandeja-field__value">{{ selectedItem.NOMBRE_TIPO_MODALIDAD }}</span>
-						</div>
-						<div class="bandeja-field" *ngIf="selectedItem.NOMBRE_TIPO_VACANTE">
-							<span class="bandeja-field__label">Tipo de vacante</span>
-							<span class="bandeja-field__value">{{ selectedItem.NOMBRE_TIPO_VACANTE }}</span>
-						</div>
-						<!-- motivo: Comparación estricta !== para validación de plazas, salario y entrevistas según regla eqeqeq -->
-						<div class="bandeja-field" *ngIf="selectedItem.CANTIDAD_PLAZAS !== null">
-							<span class="bandeja-field__label">Cantidad de plazas</span>
-							<span class="bandeja-field__value">
-								{{ selectedItem.CANTIDAD_PLAZAS }}
-								<span *ngIf="selectedItem.PLAZAS_CUBIERTAS !== null">
-									/ {{ selectedItem.PLAZAS_CUBIERTAS }} cubiertas
-								</span>
-							</span>
-						</div>
-						<div class="bandeja-field" *ngIf="selectedItem.SALARIO !== null">
-							<span class="bandeja-field__label">Salario</span>
-							<span class="bandeja-field__value">{{ formatSalario(selectedItem.SALARIO) }}</span>
-						</div>
-						<div class="bandeja-field" *ngIf="selectedItem.HORARIO">
-							<span class="bandeja-field__label">Horario</span>
-							<span class="bandeja-field__value">{{ selectedItem.HORARIO }}</span>
-						</div>
-						<div class="bandeja-field" *ngIf="selectedItem.TIEMPO_CONTRATO">
-							<span class="bandeja-field__label">Tiempo de contrato</span>
-							<span class="bandeja-field__value">{{ selectedItem.TIEMPO_CONTRATO }} meses</span>
-						</div>
-						<div class="bandeja-field" *ngIf="selectedItem.CANTIDAD_ENTREVISTAS !== null">
-							<span class="bandeja-field__label">Entrevistas</span>
-							<span class="bandeja-field__value">
-								{{ selectedItem.CANTIDAD_ENTREVISTAS }}
-								<span *ngIf="selectedItem.ULTIMA_ENTREVISTA">
-									· {{ selectedItem.ULTIMA_ENTREVISTA }}
-								</span>
-							</span>
-						</div>
-						<div class="bandeja-field" *ngIf="selectedItem.ESTADO_CICLO_CANDIDATO">
-							<span class="bandeja-field__label">Etapa del ciclo</span>
-							<span class="bandeja-field__value">{{ selectedItem.ESTADO_CICLO_CANDIDATO }}</span>
-						</div>
-						<div class="bandeja-field" *ngIf="selectedItem.CORR_PERSONA_DATOS">
-							<span class="bandeja-field__label">Persona datos</span>
-							<span class="bandeja-field__value">{{ selectedItem.CORR_PERSONA_DATOS }}</span>
-						</div>
-						<div class="bandeja-field" *ngIf="selectedItem.CORR_EXPEDIENTE_CANDIDATO">
-							<span class="bandeja-field__label">Expediente</span>
-							<span class="bandeja-field__value">{{ selectedItem.CORR_EXPEDIENTE_CANDIDATO }}</span>
-						</div>
-						<div class="bandeja-field" *ngIf="selectedItem.ESTADO_DECISION">
-							<span class="bandeja-field__label">Dictamen jefatura</span>
-							<span class="bandeja-field__value">{{ selectedItem.ESTADO_DECISION }}</span>
-						</div>
 					</div>
 				</div>
 
@@ -516,9 +441,9 @@
 	<div *dxTemplate="let data of 'title'" class="modal-custom-header">
 		<div class="modal-custom-header__left">
 			<div class="modal-custom-header__icon">
-				<i class="dx-icon dx-icon-user"></i>
+				<i class="dx-icon dx-icon-{{ tipoIcon(selectedItem?.TIPO || 'REQUISICION', selectedItem) }}"></i>
 			</div>
-			<span class="modal-custom-header__title">Detalle del candidato:</span>
+			<span class="modal-custom-header__title">{{ tituloDetalleModal() }}</span>
 			<span class="modal-custom-header__code">{{ selectedItem?.CODIGO }}</span>
 		</div>
 		<button
@@ -536,7 +461,7 @@
 			<div class="bandeja-detalle-popup__content">
 				<div class="modal-hero-card">
 					<div class="modal-hero-card__icon">
-						<i class="dx-icon dx-icon-user"></i>
+						<i class="dx-icon dx-icon-{{ tipoIcon(selectedItem?.TIPO || 'REQUISICION', selectedItem) }}"></i>
 					</div>
 					<div class="modal-hero-card__main">
 						<div class="modal-hero-card__sub">
@@ -553,6 +478,87 @@
 					</div>
 				</div>
 
+				<!-- Detalle específico para movimientos de personal (directos o por requisición) -->
+				<ng-container *ngIf="selectedItem?.TIPO === 'MOVIMIENTO'">
+					<div class="modal-section-header">
+						<span class="modal-section-header__title">DETALLE DEL MOVIMIENTO</span>
+						<div class="modal-section-header__line"></div>
+					</div>
+					<div class="modal-condiciones-grid">
+						<div class="modal-mini-card">
+							<div class="modal-mini-card__label">TIPO DE MOVIMIENTO</div>
+							<div class="modal-mini-card__value">{{ selectedItem?.['NOMBRE_TIPO_MOVIMIENTO'] || '—' }}</div>
+						</div>
+						<div class="modal-mini-card">
+							<div class="modal-mini-card__label">ORIGEN</div>
+							<div class="modal-mini-card__value">
+								{{ selectedItem?.['ORIGEN_MOVIMIENTO'] === 'DIRECTO' ? 'Directo' : (selectedItem?.['ORIGEN_MOVIMIENTO'] || '—') }}
+							</div>
+						</div>
+						<div class="modal-mini-card">
+							<div class="modal-mini-card__label">FECHA EFECTIVA</div>
+							<div class="modal-mini-card__value">
+								{{ selectedItem?.['FECHA_EFECTIVA'] ? formatFecha(selectedItem?.['FECHA_EFECTIVA']) : '—' }}
+							</div>
+						</div>
+						<div class="modal-mini-card">
+							<div class="modal-mini-card__label">MODALIDAD PROPUESTA</div>
+							<div class="modal-mini-card__value">{{ selectedItem?.['NOMBRE_MODALIDAD_PROPUESTA'] || '—' }}</div>
+						</div>
+						<div class="modal-mini-card">
+							<div class="modal-mini-card__label">HORARIO PROPUESTO</div>
+							<div class="modal-mini-card__value modal-mini-card__value--horario">
+								<i class="dx-icon dx-icon-clock" *ngIf="selectedItem?.['HORARIO_PROPUESTO']"></i>
+								<span>{{ selectedItem?.['HORARIO_PROPUESTO'] || 'No especificado' }}</span>
+							</div>
+						</div>
+					</div>
+
+					<div class="modal-section-header">
+						<span class="modal-section-header__title">SITUACIÓN ACTUAL VS. PROPUESTA</span>
+						<div class="modal-section-header__line"></div>
+					</div>
+					<div class="modal-condiciones-grid">
+						<div class="modal-mini-card">
+							<div class="modal-mini-card__label">UNIDAD ACTUAL</div>
+							<div class="modal-mini-card__value">{{ selectedItem?.['NOMBRE_UNIDAD_ACTUAL'] || '—' }}</div>
+						</div>
+						<div class="modal-mini-card">
+							<div class="modal-mini-card__label">UNIDAD PROPUESTA</div>
+							<div class="modal-mini-card__value">{{ selectedItem?.NOMBRE_UNIDAD || '—' }}</div>
+						</div>
+						<div class="modal-mini-card">
+							<div class="modal-mini-card__label">PUESTO ACTUAL</div>
+							<div class="modal-mini-card__value">{{ selectedItem?.['NOMBRE_PUESTO_ACTUAL'] || '—' }}</div>
+						</div>
+						<div class="modal-mini-card">
+							<div class="modal-mini-card__label">PUESTO PROPUESTO</div>
+							<div class="modal-mini-card__value">{{ selectedItem?.NOMBRE_PUESTO || '—' }}</div>
+						</div>
+						<div class="modal-mini-card">
+							<div class="modal-mini-card__label">SALARIO ACTUAL</div>
+							<div class="modal-mini-card__value">
+								<span class="modal-salario-num" *ngIf="selectedItem?.['SALARIO_ACTUAL'] !== null && selectedItem?.['SALARIO_ACTUAL'] !== undefined">
+									{{ formatSalario(selectedItem?.['SALARIO_ACTUAL']) }}
+								</span>
+								<span *ngIf="selectedItem?.['SALARIO_ACTUAL'] === null || selectedItem?.['SALARIO_ACTUAL'] === undefined">—</span>
+								<span class="modal-salario-currency" *ngIf="selectedItem?.['SALARIO_ACTUAL'] !== null && selectedItem?.['SALARIO_ACTUAL'] !== undefined">USD</span>
+							</div>
+						</div>
+						<div class="modal-mini-card">
+							<div class="modal-mini-card__label">SALARIO PROPUESTO</div>
+							<div class="modal-mini-card__value">
+								<span class="modal-salario-num" *ngIf="selectedItem?.['SALARIO_PROPUESTO'] !== null && selectedItem?.['SALARIO_PROPUESTO'] !== undefined">
+									{{ formatSalario(selectedItem?.['SALARIO_PROPUESTO']) }}
+								</span>
+								<span *ngIf="selectedItem?.['SALARIO_PROPUESTO'] === null || selectedItem?.['SALARIO_PROPUESTO'] === undefined">—</span>
+								<span class="modal-salario-currency" *ngIf="selectedItem?.['SALARIO_PROPUESTO'] !== null && selectedItem?.['SALARIO_PROPUESTO'] !== undefined">USD</span>
+							</div>
+						</div>
+					</div>
+				</ng-container>
+
+				<ng-container *ngIf="selectedItem?.TIPO !== 'MOVIMIENTO'">
 				<div class="modal-section-header">
 					<span class="modal-section-header__title">CONDICIONES DEL PUESTO</span>
 					<div class="modal-section-header__line"></div>
@@ -560,13 +566,11 @@
 				<div class="modal-condiciones-grid">
 					<div class="modal-mini-card">
 						<div class="modal-mini-card__label">PUESTO</div>
-						<div class="modal-mini-card__value">{{ selectedItem?.NOMBRE_PUESTO || '—' }}</div>
+						<div class="modal-mini-card__value">{{ selectedItem?.NOMBRE_PUESTO || selectedItem?.DESCRIPCION || '—' }}</div>
 					</div>
 					<div class="modal-mini-card">
 						<div class="modal-mini-card__label">TIPO DE CONTRATACIÓN</div>
-						<div class="modal-mini-card__value">
-							{{ selectedItem?.NOMBRE_TIPO_CONTRATACION || '—' }}
-						</div>
+						<div class="modal-mini-card__value">{{ selectedItem?.NOMBRE_TIPO_CONTRATACION || '—' }}</div>
 					</div>
 					<div class="modal-mini-card">
 						<div class="modal-mini-card__label">MODALIDAD</div>
@@ -577,27 +581,48 @@
 						<div class="modal-mini-card__value">
 							{{
 								selectedItem?.NOMBRE_TIPO_VACANTE ||
-									(selectedItem?.TIEMPO_CONTRATO
-										? selectedItem?.TIEMPO_CONTRATO + ' meses'
-										: '—')
+									(selectedItem?.TIEMPO_CONTRATO ? selectedItem?.TIEMPO_CONTRATO + ' meses' : '—')
 							}}
+						</div>
+					</div>
+					<div class="modal-mini-card">
+						<div class="modal-mini-card__row">
+							<span class="modal-mini-card__label">PLAZAS</span>
+							<span class="modal-mini-badge warning" *ngIf="selectedItem?.CANTIDAD_PLAZAS">
+								{{ selectedItem?.PLAZAS_CUBIERTAS || 0 }} de {{ selectedItem?.CANTIDAD_PLAZAS }} cubiertas
+							</span>
+						</div>
+						<div class="modal-mini-card__value">{{ getPlazasDisponiblesText() }}</div>
+						<div class="modal-progress-bar" *ngIf="selectedItem?.CANTIDAD_PLAZAS">
+							<div class="modal-progress-bar__fill" [style.width.%]="getPorcentajePlazas()"></div>
 						</div>
 					</div>
 					<div class="modal-mini-card">
 						<div class="modal-mini-card__label">SALARIO OFRECIDO</div>
 						<div class="modal-mini-card__value">
-							<span class="modal-salario-num">{{ formatSalario(selectedItem?.SALARIO) }}</span>
-							<span class="modal-salario-currency" *ngIf="selectedItem?.SALARIO != null">USD</span>
+							<span
+								class="modal-salario-num"
+								*ngIf="selectedItem?.SALARIO !== null && selectedItem?.SALARIO !== undefined"
+							>
+								{{ formatSalario(selectedItem?.SALARIO) }}
+							</span>
+							<span
+								*ngIf="selectedItem?.SALARIO === null || selectedItem?.SALARIO === undefined"
+							>—</span>
+							<span
+								class="modal-salario-currency"
+								*ngIf="selectedItem?.SALARIO !== null && selectedItem?.SALARIO !== undefined"
+							>USD</span>
 						</div>
 					</div>
 					<div class="modal-mini-card">
 						<div class="modal-mini-card__label">HORARIO</div>
 						<div class="modal-mini-card__value modal-mini-card__value--horario">
 							<i class="dx-icon dx-icon-clock" *ngIf="selectedItem?.HORARIO"></i>
-							<span>{{ selectedItem?.HORARIO || '—' }}</span>
+							<span>{{ selectedItem?.HORARIO || 'No especificado' }}</span>
 						</div>
 					</div>
-					<div class="modal-mini-card">
+					<div class="modal-mini-card" *ngIf="selectedItem?.CANTIDAD_ENTREVISTAS != null">
 						<div class="modal-mini-card__label">ENTREVISTAS</div>
 						<div class="modal-mini-card__value">
 							{{ selectedItem?.CANTIDAD_ENTREVISTAS || 0 }}
@@ -605,6 +630,8 @@
 						</div>
 					</div>
 				</div>
+
+				</ng-container>
 
 				<div class="modal-section-header">
 					<span class="modal-section-header__title">ORIGEN DE LA SOLICITUD</span>
@@ -622,15 +649,18 @@
 						<div class="modal-origen-icon"><i class="dx-icon dx-icon-user"></i></div>
 						<div class="modal-origen-info">
 							<span class="modal-origen-label">SOLICITADO POR</span>
-							<span class="modal-origen-value">{{ selectedItem?.SOLICITANTE || '—' }}</span>
+							<span class="modal-origen-value">
+								{{ selectedItem?.SOLICITANTE || '—' }}
+								<small *ngIf="selectedItem?.CARGO_SOLICITANTE"> · {{ selectedItem?.CARGO_SOLICITANTE }}</small>
+							</span>
 						</div>
 					</div>
-					<div class="modal-origen-col">
+					<div class="modal-origen-col" *ngIf="selectedItem?.NOMBRE_CANDIDATO">
 						<div class="modal-origen-icon"><i class="dx-icon dx-icon-card"></i></div>
 						<div class="modal-origen-info">
 							<span class="modal-origen-label">CANDIDATO</span>
 							<span class="modal-origen-value">
-								{{ selectedItem?.NOMBRE_CANDIDATO || '—' }}
+								{{ selectedItem?.NOMBRE_CANDIDATO }}
 								<small *ngIf="selectedItem?.DUI_CANDIDATO"> · DUI {{ selectedItem?.DUI_CANDIDATO }}</small>
 							</span>
 						</div>
@@ -643,6 +673,14 @@
 						<div class="modal-section-header__line"></div>
 					</div>
 					<div class="modal-info-box"><p>{{ selectedItem?.JUSTIFICACION }}</p></div>
+				</ng-container>
+
+				<ng-container *ngIf="selectedItem?.MENSAJE_NOTIFICACION">
+					<div class="modal-section-header">
+						<span class="modal-section-header__title">NOTIFICACIÓN</span>
+						<div class="modal-section-header__line"></div>
+					</div>
+					<div class="modal-info-box"><p>{{ selectedItem?.MENSAJE_NOTIFICACION }}</p></div>
 				</ng-container>
 
 				<ng-container *ngIf="selectedItem?.OBSERVACION_DECISION">

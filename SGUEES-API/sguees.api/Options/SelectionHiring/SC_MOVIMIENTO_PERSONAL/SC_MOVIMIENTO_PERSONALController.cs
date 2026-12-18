@@ -145,6 +145,7 @@ namespace SGUEES.Controllers
 		{
 			Data.CORR_EMPRESA = GetCorrEmpresa();
 			Data.CORR_TIPO_DOCUMENTO = TipoDocumentoMovimiento;
+			Data.LOGIN_SISTEMA = GetUsuario();
 			return await _service.GetBitacoraAsync(Data);
 		}
 
@@ -212,6 +213,7 @@ namespace SGUEES.Controllers
 		public async Task<CResult> GetCORR_PUESTO_SC_MOVIMIENTO_PERSONAL([FromQuery] SC_MOVIMIENTO_PERSONALParam Data)
 		{
 			Data.CORR_EMPRESA = GetCorrEmpresa();
+			Data.LOGIN_SISTEMA = GetUsuario();
 			return await _service.GetPuestosByUnidadAsync(Data);
 		}
 
@@ -222,6 +224,7 @@ namespace SGUEES.Controllers
 			[FromQuery] SC_MOVIMIENTO_PERSONALParam Data)
 		{
 			Data.CORR_EMPRESA = GetCorrEmpresa();
+			Data.LOGIN_SISTEMA = GetUsuario(); 
 			return await _service.GetModalidadesAsync(Data);
 		}
 
@@ -232,6 +235,7 @@ namespace SGUEES.Controllers
 			[FromQuery] SC_MOVIMIENTO_PERSONALParam Data)
 		{
 			Data.CORR_EMPRESA = GetCorrEmpresa();
+			Data.LOGIN_SISTEMA = GetUsuario();
 			return await _service.GetEmpleadosAsync(Data);
 		}
 

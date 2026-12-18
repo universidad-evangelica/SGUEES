@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -50,6 +50,17 @@ namespace SGUEES.Services
 			return resultado;
 		}
 
+		private static void AgregarLogins(HashSet<string> destinatarios, IEnumerable<string> logins)
+		{
+			foreach (var login in logins ?? Enumerable.Empty<string>())
+			{
+				if (!string.IsNullOrWhiteSpace(login))
+				{
+					destinatarios.Add(login.Trim());
+				}
+			}
+		}
+
 		public Task<CResult> PuedeDecidirCandidatoAsync(int corrEmpresa, int corrRequisicion, string login)
 		{
 			return _repo.PuedeDecidirCandidatoAsync(corrEmpresa, corrRequisicion, login);
@@ -91,6 +102,7 @@ namespace SGUEES.Services
 			var titulo = $"Dictamen de Candidato #{corrExp}";
 			var lineasMensaje = new List<string>
 			{
+				$"Dictamen: {etiquetaEstado}",
 				$"Candidato evaluado: {nombre}",
 				$"Requisición asociada: REQ #{corrReq}",
 				$"Puesto solicitado: {puesto}",
@@ -102,14 +114,12 @@ namespace SGUEES.Services
 			}
 			var mensaje = string.Join("\n", lineasMensaje);
 
+			// Qué hace: Define destinatarios del dictamen: JU, JI o CREADOR, y observadores.
+			// Cómo lo hace: Agrega JU, luego JI (o CREADOR si no hay JI distinto de JU) y finalmente observadores.
 			var destinatarios = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-			foreach (var login in dto.LOGINS_DESTINO ?? Enumerable.Empty<string>())
-			{
-				if (!string.IsNullOrWhiteSpace(login))
-				{
-					destinatarios.Add(login.Trim());
-				}
-			}
+			AgregarLogins(destinatarios, dto.LOGINS_JU);
+			AgregarJiOCreador(destinatarios, dto.LOGINS_JI, dto.LOGINS_JU, dto.LOGINS_CREADOR);
+			AgregarLogins(destinatarios, dto.LOGINS_OBSERVADOR);
 
 			destinatarios.Remove(loginActor);
 			if (destinatarios.Count == 0)
@@ -150,6 +160,42 @@ namespace SGUEES.Services
 					usuarioCrea: loginActor,
 					estacionCrea: "API");
 			}
+		}
+
+		// Qué hace: Agrega los logins de JI que no estén ya en JU; si no hay ninguno, agrega al creador.
+		// Cómo lo hace: Itera loginsJi evitando duplicados contra loginsJu y hace fallback a loginsCreador.
+		private static void AgregarJiOCreador(
+			HashSet<string> destinatarios,
+			IEnumerable<string> loginsJi,
+			IEnumerable<string> loginsJu,
+			IEnumerable<string> loginsCreador)
+		{
+			var agregoJi = false;
+			foreach (var login in loginsJi ?? Enumerable.Empty<string>())
+			{
+				if (string.IsNullOrWhiteSpace(login) || ContieneLogin(loginsJu, login))
+				{
+					continue;
+				}
+
+				destinatarios.Add(login.Trim());
+				agregoJi = true;
+			}
+
+			if (!agregoJi)
+			{
+				AgregarLogins(destinatarios, loginsCreador);
+			}
+		}
+
+		private static bool ContieneLogin(IEnumerable<string> logins, string login)
+		{
+			if (string.IsNullOrWhiteSpace(login) || logins == null)
+			{
+				return false;
+			}
+
+			return logins.Any(x => string.Equals(x?.Trim(), login.Trim(), StringComparison.OrdinalIgnoreCase));
 		}
 	}
 }

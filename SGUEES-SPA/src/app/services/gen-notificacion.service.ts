@@ -33,6 +33,11 @@ export class GenNotificacionService {
     return this.objData.Get(this.controller, 'CountPendientes', [], environment.UrlGENERALAPI);
   }
 
+  /** Misma validación jerárquica del organigrama que usa el API para Talento Humano. */
+  esUsuarioTh(): Observable<IResult> {
+    return this.objData.Get(this.controller, 'EsUsuarioTh', [], environment.UrlGENERALAPI);
+  }
+
   marcarLeida(corrNotificacion: number): Observable<IResult> {
     return this.objData.Put(
       {},

@@ -35,6 +35,15 @@ namespace SGUEES.Repositories
 		Task<CResult> GetPendientesActorAsync(List<CParameter> xWhere);
 		Task<int> CountPendientesActorAsync(int corrEmpresa, string login);
 		Task<List<string>> GetLoginsJefesUnidadMovimientoAsync(int corrEmpresa, int corrMovimiento);
+
+		/// <summary>
+		/// Creador de la requisición origen y jefe de la unidad solicitante.
+		/// Si no hay requisición ligada, devuelve el jefe de la unidad del movimiento.
+		/// </summary>
+		Task<List<string>> GetLoginsSeguimientoRequisicionMovimientoAsync(int corrEmpresa, int corrMovimiento);
+
+		/// <summary>JU, JI o creador y observadores (defecto + requisición) del movimiento.</summary>
+		Task<SC_MOVIMIENTO_AUDIENCIA_NOTIF_DTO> GetAudienciaNotificacionMovimientoAsync(int corrEmpresa, int corrMovimiento);
 		// Qué hace: define el contrato para ejecutar el SP de contratación a empleado.
 		// Cómo lo hace: recibe parámetros de empresa y movimiento para invocar PRAL_MTTO_SC_CONTRATAR_CANDIDATO_A_EMPLEADO.
 		Task<CResult> ContratarEmpleadoAsync(SC_MOVIMIENTO_PERSONALParam Data, string vLOGIN_SISTEMA, string vESTACION);
