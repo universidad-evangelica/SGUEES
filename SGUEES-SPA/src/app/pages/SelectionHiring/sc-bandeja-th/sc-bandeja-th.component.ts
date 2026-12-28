@@ -1,7 +1,8 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { confirm } from 'devextreme/ui/dialog';
-import { Observable, lastValueFrom } from 'rxjs';
+import { Observable, Subscription, lastValueFrom } from 'rxjs';
+import { skip } from 'rxjs/operators';
 import { DxDataGridComponent } from 'devextreme-angular/ui/data-grid';
 
 import { CBaseComponent } from 'src/app/FxAPI/CBaseComponent.component';
@@ -23,7 +24,7 @@ import { BANDEJA_ESTADOS_REQUISICION, ScBandejaThService } from './sc-bandeja-th
 	templateUrl: './sc-bandeja-th.component.html',
 	styleUrls: ['./sc-bandeja-th.component.scss'],
 })
-export class ScBandejaThComponent extends CBaseComponent implements OnInit {
+export class ScBandejaThComponent extends CBaseComponent implements OnInit, OnDestroy {
 	@ViewChild('gridBandeja', { static: false }) gridBandeja?: DxDataGridComponent;
 
 	/** DataSource del grid en memoria. */
@@ -51,10 +52,9 @@ export class ScBandejaThComponent extends CBaseComponent implements OnInit {
 	// Cómo lo hace: Se define como any para ser compatible con [(value)] de dx-date-box bajo strictTemplates.
 	popupFechaIngresoPropuesta: any = null;
 	popupDetalleVisible = false;
-	accionesMovimiento = {
-		PUEDE_CONFIRMAR: false,
-		PUEDE_PROCESAR: false,
-	};
+	private readonly mensajeSinPermisoCrearEmpleado =
+		'No tiene permisos para crear empleados. Esta acción solo está permitida para personal perteneciente al Departamento de Talento Humano o sus unidades dependientes.';
+	accionesMovimiento = this.accionesMovimientoVacias();
 
 	activeTab: ScBandejaTab = 'REQUISICIONES';
 
@@ -118,6 +118,8 @@ export class ScBandejaThComponent extends CBaseComponent implements OnInit {
 	readonly pageSize = 15;
 	readonly allowedPageSizes: (number | 'all')[] = [10, 15, 25, 50, 'all'];
 	private autoSelectMovimientoCorr: number | null = null;
+	private autoSelectRequisicionCorr: number | null = null;
+	private queryParamSub?: Subscription;
 
 	constructor(
 		public override appInfoService: AppInfoService,
@@ -132,18 +134,37 @@ export class ScBandejaThComponent extends CBaseComponent implements OnInit {
 		this.procesarParametrosRuta();
 		this.prefetchTotales();
 		this.configurarDataSource();
+		this.queryParamSub = this.router.queryParamMap.pipe(skip(1)).subscribe((params) => {
+			this.procesarParametrosRuta(params);
+			if (this.autoSelectRequisicionCorr) {
+				this.configurarDataSource();
+			}
+		});
 	}
 
-	// Qué hace: Interpreta el correlativo enviado por una notificación de movimiento.
-	// Cómo lo hace: Lee corr y tipo de la URL y prepara la pestaña Contrataciones para localizar la fila tras cargarla.
-	private procesarParametrosRuta(): void {
-		const corr = Number(this.router.snapshot.queryParamMap.get('corr') ?? 0);
-		const tipo = (this.router.snapshot.queryParamMap.get('tipo') ?? '').trim().toUpperCase();
+	ngOnDestroy(): void {
+		this.queryParamSub?.unsubscribe();
+	}
+
+	// Qué hace: Interpreta el correlativo enviado por una notificación de movimiento o de requisición.
+	// Cómo lo hace: Lee corr y tipo de la URL y prepara la pestaña Contrataciones o Requisiciones para localizar la fila tras cargarla.
+	private procesarParametrosRuta(params = this.router.snapshot.queryParamMap): void {
+		const corr = Number(params.get('corr') ?? 0);
+		const tipo = (params.get('tipo') ?? '').trim().toUpperCase();
 		if (corr > 0 && (tipo === 'MOVIMIENTO' || tipo === 'MOVIMIENTOS')) {
 			this.autoSelectMovimientoCorr = corr;
+			this.autoSelectRequisicionCorr = null;
 			this.activeTab = 'CONTRATACIONES';
 			this.filtroTipo = 'CONTRATACION';
 			this.estadosFiltro = this.estadosFiltroContratacion;
+			return;
+		}
+		if (corr > 0 && (tipo === 'REQUISICION' || tipo === 'REQUISICIONES')) {
+			this.autoSelectRequisicionCorr = corr;
+			this.autoSelectMovimientoCorr = null;
+			this.activeTab = 'REQUISICIONES';
+			this.filtroTipo = 'REQUISICION';
+			this.estadosFiltro = this.estadosFiltroRequisicion;
 		}
 	}
 
@@ -246,10 +267,11 @@ export class ScBandejaThComponent extends CBaseComponent implements OnInit {
 	}
 
 	// Qué hace: Determina si el candidato seleccionado está listo para crear su usuario/empleado institucional.
-	// Cómo lo hace: Valida que pertenezca a contrataciones, esté confirmado o en estado LISTO_CREAR_USUARIO y sin empleado asignado.
+	// Cómo lo hace: Exige el indicador PUEDE_CREAR_EMPLEADO del API y que el registro esté confirmado, sin empleado y listo para contratación.
 	get puedeCrearUsuario(): boolean {
 		const item = this.selectedItem;
 		if (!item || item.TIPO !== 'CONTRATACION') return false;
+		if (!this.accionesMovimiento.PUEDE_CREAR_EMPLEADO) return false;
 		const esAprobado = item.ESTADO_MOVIMIENTO === 'AP';
 		const esConfirmado = Number(item.CONFIRMADO) === 2;
 		const tieneEmpleado = Number(item.CORR_EMPLEADO) > 0;
@@ -301,10 +323,7 @@ export class ScBandejaThComponent extends CBaseComponent implements OnInit {
 		this.selectedItem = { ...item, HISTORIAL: item.HISTORIAL ? [...item.HISTORIAL] : [] };
 		this.panelOpen = true;
 		this.panelTab = 'RESUMEN';
-		this.accionesMovimiento = {
-			PUEDE_CONFIRMAR: false,
-			PUEDE_PROCESAR: false,
-		};
+		this.accionesMovimiento = this.accionesMovimientoVacias();
 
 		const corrMovimiento = Number(item.CORR_MOVIMIENTO_PERSONAL) || 0;
 		if (corrMovimiento > 0) {
@@ -320,9 +339,14 @@ export class ScBandejaThComponent extends CBaseComponent implements OnInit {
 		this.panelOpen = false;
 		this.selectedItem = null;
 		this.bitacoraLoading = false;
-		this.accionesMovimiento = {
+		this.accionesMovimiento = this.accionesMovimientoVacias();
+	}
+
+	private accionesMovimientoVacias() {
+		return {
 			PUEDE_CONFIRMAR: false,
 			PUEDE_PROCESAR: false,
+			PUEDE_CREAR_EMPLEADO: false,
 		};
 	}
 
@@ -336,10 +360,7 @@ export class ScBandejaThComponent extends CBaseComponent implements OnInit {
 					return;
 				}
 				if (!response.Result) {
-					this.accionesMovimiento = {
-						PUEDE_CONFIRMAR: false,
-						PUEDE_PROCESAR: false,
-					};
+					this.accionesMovimiento = this.accionesMovimientoVacias();
 					this.notifyFx(
 						response.ErrorMessage || 'No se pudieron consultar los permisos del movimiento.',
 						NotifyType.Error,
@@ -351,6 +372,7 @@ export class ScBandejaThComponent extends CBaseComponent implements OnInit {
 				this.accionesMovimiento = {
 					PUEDE_CONFIRMAR: !!data?.PUEDE_CONFIRMAR,
 					PUEDE_PROCESAR: !!data?.PUEDE_PROCESAR,
+					PUEDE_CREAR_EMPLEADO: !!data?.PUEDE_CREAR_EMPLEADO,
 				};
 			})
 			.catch((error: any) => {
@@ -360,10 +382,7 @@ export class ScBandejaThComponent extends CBaseComponent implements OnInit {
 				) {
 					return;
 				}
-				this.accionesMovimiento = {
-					PUEDE_CONFIRMAR: false,
-					PUEDE_PROCESAR: false,
-				};
+				this.accionesMovimiento = this.accionesMovimientoVacias();
 				this.notifyFx(
 					error?.error?.ErrorMessage
 						|| error?.message
@@ -826,6 +845,11 @@ export class ScBandejaThComponent extends CBaseComponent implements OnInit {
 		const item = this.selectedItem;
 		if (!item || this.accionEnCurso) return;
 
+		if (!this.accionesMovimiento.PUEDE_CREAR_EMPLEADO) {
+			this.notifyFx(this.mensajeSinPermisoCrearEmpleado, NotifyType.Warning, { raw: true });
+			return;
+		}
+
 		const corrMov = Number(item.CORR_MOVIMIENTO_PERSONAL) || 0;
 		if (corrMov <= 0) {
 			this.notifyFx(
@@ -1031,6 +1055,7 @@ export class ScBandejaThComponent extends CBaseComponent implements OnInit {
 				}
 				this.recalcularKpis();
 				this.procesarAutoSeleccionMovimiento();
+				this.procesarAutoSeleccionRequisicion();
 			},
 			error: (err) => {
 				this.gridBandeja?.instance?.endCustomLoading();
@@ -1054,6 +1079,26 @@ export class ScBandejaThComponent extends CBaseComponent implements OnInit {
 			(row) => Number(row.CORR_MOVIMIENTO_PERSONAL) === corr
 		);
 		this.autoSelectMovimientoCorr = null;
+		if (!item) {
+			return;
+		}
+
+		this.abrirPanel(item);
+		setTimeout(() => this.gridBandeja?.instance?.option('focusedRowKey', item.ID), 0);
+	}
+
+	// Qué hace: Selecciona la requisición indicada por la notificación y abre su panel lateral.
+	// Cómo lo hace: Busca el correlativo en las filas cargadas de Requisiciones, abre el panel y enfoca la fila encontrada.
+	private procesarAutoSeleccionRequisicion(): void {
+		const corr = this.autoSelectRequisicionCorr;
+		if (!corr || this.activeTab !== 'REQUISICIONES') {
+			return;
+		}
+
+		const item = (this.models as ScBandejaItem[]).find(
+			(row) => row.TIPO === 'REQUISICION' && Number(row.CORR_REQUISICION_PERSONAL) === corr
+		);
+		this.autoSelectRequisicionCorr = null;
 		if (!item) {
 			return;
 		}

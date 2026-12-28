@@ -31,5 +31,9 @@ namespace SGUEES.Services
 		// Qué hace: contrato de servicio para contratar al candidato.
 		// Cómo lo hace: delega la ejecución al repositorio pasando parámetros de auditoría.
 		Task<CResult> ContratarEmpleadoAsync(SC_MOVIMIENTO_PERSONALParam Data, string vLOGIN_SISTEMA, string vESTACION);
+
+		// Qué hace: contrata al candidato desde la bandeja TH solo si el usuario pertenece a Talento Humano.
+		// Cómo lo hace: valida el ámbito del organigrama y, si procede, ejecuta la contratación.
+		Task<CResult> ContratarEmpleadoDesdeBandejaTHAsync(SC_MOVIMIENTO_PERSONALParam Data, string vLOGIN_SISTEMA, string vESTACION);
 	}
 }

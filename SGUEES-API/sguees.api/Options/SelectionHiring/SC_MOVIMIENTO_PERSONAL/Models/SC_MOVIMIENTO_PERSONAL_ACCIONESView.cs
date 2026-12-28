@@ -10,6 +10,8 @@ namespace SGUEES.Models
 		public bool PUEDE_RECHAZAR { get; set; }
 		public bool PUEDE_CONFIRMAR { get; set; }
 		public bool PUEDE_PROCESAR { get; set; }
+		/// <summary>True si el usuario de sesión pertenece a Talento Humano o a una unidad descendiente.</summary>
+		public bool PUEDE_CREAR_EMPLEADO { get; set; }
 		public int CORR_UNIDAD_DOCUMENTO { get; set; }
 	}
 }

@@ -1,7 +1,7 @@
 import { AfterViewInit, Component, ElementRef, HostListener, OnDestroy, OnInit } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
-import { take } from 'rxjs/operators';
+import { take, tap } from 'rxjs/operators';
 import { environment } from 'src/environments/environment';
 import { AuthService } from 'src/app/shared/services/auth.service';
 import {
@@ -24,7 +24,7 @@ import {
 import { ScMovimientoPersonalService } from './sc-movimiento-personal.service';
 
 @Component({
-  standalone: false,
+	standalone: false,
 	selector: 'app-sc-movimiento-personal',
 	templateUrl: './sc-movimiento-personal.component.html',
 	styleUrls: ['./sc-movimiento-personal.component.scss'],
@@ -70,14 +70,11 @@ export class ScMovimientoPersonalComponent extends CBaseComponent implements OnI
 	btnDevolverMovimiento = '';
 	btnRechazarMovimiento = '';
 
-	// QuÃ© hace: Muestra Imprimir solo para movimientos aprobados y confirmados.
-	// CÃ³mo lo hace: Exige correlativo, ESTADO_MOVIMIENTO = AP y CONFIRMADO = 2; el estado procesado (CONFIRMADO = 1) no habilita el botÃ³n.
+	// Muestra Imprimir en grilla y formulario para cualquier movimiento guardado,
+	// sin depender de ESTADO_MOVIMIENTO ni de CONFIRMADO.
 	get btnImprimirMovimiento(): string {
 		const corr = Number(this.model?.CORR_MOVIMIENTO_PERSONAL) || 0;
-		const estadoMovimiento = `${this.model?.ESTADO_MOVIMIENTO || ''}`.trim().toUpperCase();
-		const aprobado = estadoMovimiento === 'AP';
-		const confirmado = this.service.esConfirmado(this.model?.CONFIRMADO);
-		return corr > 0 && aprobado && confirmado ? 'Imprimir' : '';
+		return corr > 0 ? 'Imprimir' : '';
 	}
 
 	imprimirPopupVisible = false;
@@ -245,12 +242,13 @@ export class ScMovimientoPersonalComponent extends CBaseComponent implements OnI
 		};
 	}
 
-	inicializaOpciones(): void {}
+	inicializaOpciones(): void { }
 
 	override AsignaStatus(xEstado: UpdateType): void {
 		if (xEstado === UpdateType.Browse) {
 			this.procesarFechaEfectivaModo = false;
 			this.procesarFechaEfectivaCorr = null;
+			this.limpiarAccionesFlujo();
 		}
 		super.AsignaStatus(xEstado);
 		this.refrescarBotones();
@@ -691,7 +689,14 @@ export class ScMovimientoPersonalComponent extends CBaseComponent implements OnI
 
 		this.guardarMtto({
 			esValido: () => this.service.esValido(this.model, this.notifyFx.bind(this)),
-			insert: () => this.service.insert(this.model),
+			insert: () =>
+				this.service.insert(this.model).pipe(
+					tap((res: any) => {
+						if (res?.Result) {
+							this.consultar();
+						}
+					})
+				),
 			update: () => this.service.update(this.model),
 		});
 	}
@@ -705,7 +710,14 @@ export class ScMovimientoPersonalComponent extends CBaseComponent implements OnI
 
 	rowRemoving(e: any): void {
 		this.rowRemovingMtto(e, {
-			deleteFn: () => this.service.delete(this.fillParam(e.data.CORR_MOVIMIENTO_PERSONAL)),
+			deleteFn: () =>
+				this.service.delete(this.fillParam(e.data.CORR_MOVIMIENTO_PERSONAL)).pipe(
+					tap((res: any) => {
+						if (res?.Result) {
+							this.consultar();
+						}
+					})
+				),
 		});
 	}
 
@@ -736,7 +748,7 @@ export class ScMovimientoPersonalComponent extends CBaseComponent implements OnI
 
 	/** Textos de botones de proceso (barra). */
 	refrescarBotones(): void {
-		const abierto = (this.model?.CORR_MOVIMIENTO_PERSONAL ?? 0) > 0;
+		const abierto = !this.isBrowse() && (this.model?.CORR_MOVIMIENTO_PERSONAL ?? 0) > 0;
 		const estadoConfirmacion = Number(this.model?.CONFIRMADO) || 0;
 		this.btnEnviarMovimiento = abierto && this.accionesFlujo.PUEDE_ENVIAR ? 'Enviar a aprobación' : '';
 		this.btnAprobarMovimiento = abierto && this.accionesFlujo.PUEDE_APROBAR ? 'Aprobar' : '';
@@ -986,16 +998,19 @@ export class ScMovimientoPersonalComponent extends CBaseComponent implements OnI
 						if (row) {
 							this.model = this.fillData(row);
 							this.modelUpdate = this.fillData(row);
-							const idx = this.models?.findIndex(
-								(m: any) => m.CORR_MOVIMIENTO_PERSONAL === corr
+							const idxCompleto = this.modelsListadoCompleto?.findIndex(
+								(m: any) => Number(m.CORR_MOVIMIENTO_PERSONAL) === corr
 							);
-							if (idx >= 0) {
-								this.models[idx] = { ...this.models[idx], ...row };
+							if (idxCompleto >= 0) {
+								const copia = [...this.modelsListadoCompleto];
+								copia[idxCompleto] = { ...copia[idxCompleto], ...row };
+								this.modelsListadoCompleto = copia;
 							}
 						}
-						this.cargarBitacora();
+						this.limpiarAccionesFlujo();
 						this.notifyFx('La operación de flujo se registró correctamente.', NotifyType.Success);
 						this.AsignaStatus(UpdateType.Browse);
+						this.consultar();
 					} else {
 						this.notifyFx(
 							response?.ErrorMessage || 'No se pudo ejecutar la operación de flujo.',
@@ -1010,6 +1025,20 @@ export class ScMovimientoPersonalComponent extends CBaseComponent implements OnI
 					this.notifyFx(this.extraerMensajeError(error), NotifyType.Warning, { raw: true });
 				},
 			});
+	}
+
+	// Qué hace: Lee una bandera booleana de GetAccionesFlujo tolerando PascalCase/camelCase/lowercase.
+	// Cómo lo hace: Busca la propiedad exacta o su equivalente insensible a mayúsculas en el objeto recibido.
+	private leerBanderaFlujo(data: any, key: string): boolean {
+		if (!data || typeof data !== 'object') {
+			return false;
+		}
+		if (key in data) {
+			return !!data[key];
+		}
+		const target = key.toLowerCase();
+		const foundKey = Object.keys(data).find((k) => k.toLowerCase() === target);
+		return foundKey ? !!data[foundKey] : false;
 	}
 
 	private limpiarAccionesFlujo(): void {
@@ -1035,12 +1064,12 @@ export class ScMovimientoPersonalComponent extends CBaseComponent implements OnI
 				const data = response?.Result ? response.Data : null;
 				if (data) {
 					this.accionesFlujo = {
-						PUEDE_ENVIAR: !!data.PUEDE_ENVIAR,
-						PUEDE_APROBAR: !!data.PUEDE_APROBAR,
-						PUEDE_DEVOLVER: !!data.PUEDE_DEVOLVER,
-						PUEDE_RECHAZAR: !!data.PUEDE_RECHAZAR,
-						PUEDE_CONFIRMAR: !!data.PUEDE_CONFIRMAR,
-						PUEDE_PROCESAR: !!data.PUEDE_PROCESAR,
+						PUEDE_ENVIAR: this.leerBanderaFlujo(data, 'PUEDE_ENVIAR'),
+						PUEDE_APROBAR: this.leerBanderaFlujo(data, 'PUEDE_APROBAR'),
+						PUEDE_DEVOLVER: this.leerBanderaFlujo(data, 'PUEDE_DEVOLVER'),
+						PUEDE_RECHAZAR: this.leerBanderaFlujo(data, 'PUEDE_RECHAZAR'),
+						PUEDE_CONFIRMAR: this.leerBanderaFlujo(data, 'PUEDE_CONFIRMAR'),
+						PUEDE_PROCESAR: this.leerBanderaFlujo(data, 'PUEDE_PROCESAR'),
 					};
 				}
 				this.refrescarBotones();

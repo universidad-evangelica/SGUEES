@@ -47,6 +47,30 @@ namespace sguees.Controllers
 			return resultado.Result ? Ok(resultado) : BadRequest(resultado);
 		}
 
+		/// <summary>
+		/// Indica si el usuario de sesión pertenece a Talento Humano o a una unidad descendiente del organigrama.
+		/// </summary>
+		[HttpGet("EsUsuarioTh")]
+		public async Task<IActionResult> EsUsuarioTh()
+		{
+			if (!TryGetSesion(out var corrEmpresa, out var loginSistema, out var error))
+			{
+				return BadRequest(error);
+			}
+
+			var esTh = await _service.EsUsuarioThAsync(corrEmpresa, loginSistema);
+			return Ok(new CResult
+			{
+				Data = esTh,
+				Result = true,
+				RowsAffected = esTh ? 1 : 0,
+				CodeHelper = 0,
+				ErrorCode = 0,
+				ErrorMessage = string.Empty,
+				ErrorSource = string.Empty
+			});
+		}
+
 		/// <summary>Total de notificaciones no leídas de la sesión.</summary>
 		[HttpGet("CountPendientes")]
 		public async Task<IActionResult> CountPendientes()

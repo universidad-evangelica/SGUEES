@@ -77,6 +77,13 @@ namespace sguees.Services
 			}
 
 			var corrReq = Data.CORR_REQUISICION_PERSONAL ?? 0;
+			var loginActor = (vLOGIN_SISTEMA ?? string.Empty).Trim();
+			var loginDestino = Data.LOGIN_SISTEMA?.Trim();
+			if (string.IsNullOrWhiteSpace(loginDestino)
+				|| string.Equals(loginDestino, loginActor, StringComparison.OrdinalIgnoreCase))
+			{
+				return resultado;
+			}
 
 			try
 			{
@@ -86,12 +93,12 @@ namespace sguees.Services
 
 				await _notificacion.NotificarUsuarioAsync(
 					corrEmpresa: Data.CORR_EMPRESA,
-					loginDestino: Data.LOGIN_SISTEMA,
+					loginDestino: loginDestino,
 					titulo: "Nuevo Observador",
-					mensaje: "Se ha añadido un observador a la requisicion No." + corrReq,
+					mensaje: "Se ha añadido un observador a la requisición No." + corrReq,
 					urlDestino: urlDestino,
-					usuarioCrea: Data.USUARIO_CREA,
-					estacionCrea: Data.ESTACION_CREA);
+					usuarioCrea: string.IsNullOrWhiteSpace(loginActor) ? Data.USUARIO_CREA : loginActor,
+					estacionCrea: string.IsNullOrWhiteSpace(vESTACION) ? Data.ESTACION_CREA : vESTACION);
 			}
 			catch
 			{

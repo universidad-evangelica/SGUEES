@@ -1,9 +1,10 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using eFramework.Core;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using sguees.api.Services.Hubs;
 using sguees.Models;
@@ -38,6 +39,7 @@ namespace sguees.Services
 		private readonly IGEN_PARAMETRO_SMTPRepository _repoParametroSmtp;
 		private readonly IConfiguration _config;
 		private readonly ILogger<GEN_NOTIFICACIONService> _logger;
+		private readonly IServiceScopeFactory _scopeFactory;
 
 		// Qué hace: Controla la concurrencia de conexiones SMTP hacia Microsoft 365.
 		// Cómo lo hace: Limita a 1 el número de conexiones simultáneas abiertas compartidas por toda la API, evitando el error 4.3.2 de Office 365.
@@ -49,7 +51,8 @@ namespace sguees.Services
 			ISEG_OPCION_SISTEMAService opcionSistema,
 			IGEN_PARAMETRO_SMTPRepository repoParametroSmtp,
 			IConfiguration config,
-			ILogger<GEN_NOTIFICACIONService> logger)
+			ILogger<GEN_NOTIFICACIONService> logger,
+			IServiceScopeFactory scopeFactory)
 		{
 			_repo = repo ?? throw new ArgumentNullException(nameof(repo));
 			_signalR = signalR ?? throw new ArgumentNullException(nameof(signalR));
@@ -57,6 +60,7 @@ namespace sguees.Services
 			_repoParametroSmtp = repoParametroSmtp ?? throw new ArgumentNullException(nameof(repoParametroSmtp));
 			_config = config ?? throw new ArgumentNullException(nameof(config));
 			_logger = logger ?? throw new ArgumentNullException(nameof(logger));
+			_scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
 		}
 
 		public async Task<CResult> GetAllAsync(GEN_NOTIFICACIONParam xWhere)
@@ -175,17 +179,22 @@ namespace sguees.Services
 				_logger.LogWarning(ex, "[GEN_NOTIFICACION] SignalR falló tras persistir CORR_NOTIFICACION={Corr}", view.CORR_NOTIFICACION);
 			}
 
-			// Qué hace: Despacha el envío del correo electrónico institucional en segundo plano sin demorar la respuesta de la API.
-			// Cómo lo hace: Dispara una tarea asíncrona desacoplada con Task.Run ejecutando DespacharCorreoNotificacionAsync.
+			// Qué hace: Despacha el correo de esta notificación en segundo plano sin bloquear la respuesta HTTP.
+			// Cómo lo hace: Lanza Task.Run con un IServiceScope nuevo para que los repositorios sigan vivos y respeta _smtpThrottle.
 			_ = Task.Run(async () =>
 			{
 				try
 				{
-					await DespacharCorreoNotificacionAsync(view);
+					using var scope = _scopeFactory.CreateScope();
+					var service = scope.ServiceProvider.GetRequiredService<IGEN_NOTIFICACIONService>();
+					if (service is GEN_NOTIFICACIONService concreteService)
+					{
+						await concreteService.DespacharCorreoNotificacionAsync(view);
+					}
 				}
 				catch (Exception ex)
 				{
-					_logger.LogError(ex, "[GEN_NOTIFICACION] Error no controlado al enviar correo para notificación {Corr} a {Login}",
+					_logger.LogError(ex, "[GEN_NOTIFICACION] Error no controlado al enviar correo en segundo plano para notificación {Corr} a {Login}",
 						view.CORR_NOTIFICACION, view.LOGIN_SISTEMA);
 				}
 			});
@@ -193,7 +202,7 @@ namespace sguees.Services
 			return persistido;
 		}
 
-		public Task<CResult> NotificarUsuarioAsync(
+		public async Task<CResult> NotificarUsuarioAsync(
 			int corrEmpresa,
 			string loginDestino,
 			string titulo,
@@ -203,16 +212,51 @@ namespace sguees.Services
 			string estacionCrea = null)
 		{
 			var login = loginDestino?.Trim() ?? string.Empty;
-			return CrearYEnviarAsync(new GEN_NOTIFICACIONCreateParam
+			if (string.IsNullOrWhiteSpace(login))
 			{
-				CORR_EMPRESA = corrEmpresa,
-				LOGIN_SISTEMA = login,
-				TITULO = titulo,
-				MENSAJE = mensaje,
-				URL_DESTINO = urlDestino,
-				USUARIO_CREA = string.IsNullOrWhiteSpace(usuarioCrea) ? login : usuarioCrea.Trim(),
-				ESTACION_CREA = string.IsNullOrWhiteSpace(estacionCrea) ? "API" : estacionCrea.Trim()
-			});
+				_logger.LogWarning("[GEN_NOTIFICACION] Destinatario vacío; no se registra notificación ni correo.");
+				return Error("LOGIN_SISTEMA destinatario es obligatorio.");
+			}
+
+			var actor = usuarioCrea?.Trim();
+			if (!string.IsNullOrWhiteSpace(actor)
+				&& string.Equals(actor, login, StringComparison.OrdinalIgnoreCase))
+			{
+				_logger.LogInformation(
+					"[GEN_NOTIFICACION] Se omite notificación y correo: {Login} es el usuario que ejecuta la acción.",
+					login);
+				return new CResult
+				{
+					Data = null,
+					Result = true,
+					RowsAffected = 0,
+					CodeHelper = 0,
+					ErrorCode = 0,
+					ErrorMessage = string.Empty,
+					ErrorSource = string.Empty,
+				};
+			}
+
+			try
+			{
+				return await CrearYEnviarAsync(new GEN_NOTIFICACIONCreateParam
+				{
+					CORR_EMPRESA = corrEmpresa,
+					LOGIN_SISTEMA = login,
+					TITULO = titulo,
+					MENSAJE = mensaje,
+					URL_DESTINO = urlDestino,
+					USUARIO_CREA = string.IsNullOrWhiteSpace(actor) ? login : actor,
+					ESTACION_CREA = string.IsNullOrWhiteSpace(estacionCrea) ? "API" : estacionCrea.Trim()
+				});
+			}
+			catch (Exception ex)
+			{
+				_logger.LogError(ex,
+					"[GEN_NOTIFICACION] Falló la notificación interna de {Login}. El resto de destinatarios continúa.",
+					login);
+				return Error("No se pudo registrar la notificación.");
+			}
 		}
 
 		public async Task<string> ResolverUrlDestinoAsync(string codigoOpcion, int corr)
@@ -471,16 +515,37 @@ namespace sguees.Services
 		{
 			if (view == null || string.IsNullOrWhiteSpace(view.LOGIN_SISTEMA))
 			{
+				_logger.LogWarning(
+					"[GEN_NOTIFICACION] No se envía correo: la notificación {Corr} no tiene login destinatario.",
+					view?.CORR_NOTIFICACION);
 				return;
 			}
 
 			// 1. Obtener correo y nombre del destinatario desde SEG_USUARIO
-			var (correoDestino, nombreDestino) = await _repo.ObtenerDatosCorreoUsuarioAsync(view.LOGIN_SISTEMA);
-			if (string.IsNullOrWhiteSpace(correoDestino))
+			string correoDestino;
+			string nombreDestino;
+			try
 			{
-				_logger.LogInformation("[GEN_NOTIFICACION] Usuario {Login} no tiene correo institucional configurado en SEG_USUARIO; se omite correo.", view.LOGIN_SISTEMA);
+				(correoDestino, nombreDestino) = await _repo.ObtenerDatosCorreoUsuarioAsync(view.LOGIN_SISTEMA.Trim());
+			}
+			catch (Exception ex)
+			{
+				_logger.LogError(ex,
+					"[GEN_NOTIFICACION] No se pudo leer el correo de SEG_USUARIO para {Login}. La notificación interna ya quedó registrada.",
+					view.LOGIN_SISTEMA);
 				return;
 			}
+
+			if (!EsCorreoInstitucionalValido(correoDestino))
+			{
+				_logger.LogWarning(
+					"[GEN_NOTIFICACION] Usuario {Login} no tiene un correo válido en SEG_USUARIO (valor: {Correo}). La notificación interna queda registrada y se omite el SMTP.",
+					view.LOGIN_SISTEMA,
+					string.IsNullOrWhiteSpace(correoDestino) ? "(vacío)" : correoDestino.Trim());
+				return;
+			}
+
+			correoDestino = correoDestino.Trim();
 
 			// 2. Obtener configuración SMTP de la empresa (o primera activa de respaldo)
 			var pParametro = new List<CParameter>
@@ -612,15 +677,25 @@ namespace sguees.Services
 				while (intento < 2)
 				{
 					intento++;
-					envio = CRoutines.SendEmail(asunto, cuerpoCompleto, destinatarios, configuracionCorreo);
+					try
+					{
+						envio = CRoutines.SendEmail(asunto, cuerpoCompleto, destinatarios, configuracionCorreo);
+					}
+					catch (Exception ex)
+					{
+						_logger.LogError(ex,
+							"[GEN_NOTIFICACION] Excepción SMTP al enviar a {Login} ({Correo}), intento {Intento}.",
+							view.LOGIN_SISTEMA, correoDestino, intento);
+						envio = new CResult { Result = false, ErrorMessage = ex.Message };
+					}
 
-					if (envio.Result)
+					if (envio != null && envio.Result)
 					{
 						break;
 					}
 
 					// Si Microsoft reporta límite de concurrencia temporal, esperar antes de reintentar
-					if (intento < 2 && !string.IsNullOrWhiteSpace(envio.ErrorMessage) && envio.ErrorMessage.Contains("4.3.2"))
+					if (intento < 2 && !string.IsNullOrWhiteSpace(envio?.ErrorMessage) && envio.ErrorMessage.Contains("4.3.2"))
 					{
 						_logger.LogWarning("[GEN_NOTIFICACION] Microsoft 365 reportó 4.3.2 para {Login}; reintentando en 1.5 segundos (intento {Intento})...",
 							view.LOGIN_SISTEMA, intento);
@@ -628,10 +703,10 @@ namespace sguees.Services
 					}
 				}
 
-				if (!envio.Result)
+				if (envio == null || !envio.Result)
 				{
 					_logger.LogError("[GEN_NOTIFICACION] Falló envío de correo para {Login} ({Correo}). Error: {Error}",
-						view.LOGIN_SISTEMA, correoDestino, envio.ErrorMessage);
+						view.LOGIN_SISTEMA, correoDestino, envio?.ErrorMessage);
 				}
 				else
 				{
@@ -645,7 +720,31 @@ namespace sguees.Services
 			}
 		}
 
-				// Qué hace: Formatea el contenido del mensaje de notificación en una cuadrícula responsiva HTML de dos columnas con pares Etiqueta/Valor.
+		private static bool EsCorreoInstitucionalValido(string correo)
+		{
+			if (string.IsNullOrWhiteSpace(correo))
+			{
+				return false;
+			}
+
+			var limpio = correo.Trim();
+			if (limpio.IndexOf(' ') >= 0 || limpio.IndexOf('@') <= 0 || limpio.IndexOf('.') < 0)
+			{
+				return false;
+			}
+
+			try
+			{
+				var direccion = new System.Net.Mail.MailAddress(limpio);
+				return string.Equals(direccion.Address, limpio, StringComparison.OrdinalIgnoreCase);
+			}
+			catch (FormatException)
+			{
+				return false;
+			}
+		}
+
+		// Qué hace: Formatea el contenido del mensaje de notificación en una cuadrícula responsiva HTML de dos columnas con pares Etiqueta/Valor.
 		// Cómo lo hace: Analiza las líneas del mensaje; si contienen pares separados por dos puntos (Etiqueta: Valor), genera una tabla de 2 columnas con tipografía institucional, destacando identificadores en azul y desplegando observaciones en ancho completo.
 		private static string FormatearDetallesEnGrid(string mensaje)
 		{

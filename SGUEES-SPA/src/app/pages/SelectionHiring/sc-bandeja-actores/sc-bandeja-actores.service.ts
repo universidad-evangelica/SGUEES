@@ -336,6 +336,15 @@ export class ScBandejaActoresService {
 			NOMBRE_UNIDAD: row?.NOMBRE_UNIDAD_PROPUESTA || undefined,
 			CORR_UNIDAD: Number(row?.CORR_UNIDAD_PROPUESTA) || undefined,
 			JUSTIFICACION: row?.JUSTIFICACION || undefined,
+			ORIGEN_MOVIMIENTO: row?.ORIGEN_MOVIMIENTO || undefined,
+			FECHA_EFECTIVA: row?.FECHA_EFECTIVA || undefined,
+			NOMBRE_TIPO_MOVIMIENTO: tipoNombre,
+			NOMBRE_UNIDAD_ACTUAL: row?.NOMBRE_UNIDAD_ACTUAL || undefined,
+			NOMBRE_PUESTO_ACTUAL: row?.NOMBRE_PUESTO_ACTUAL || undefined,
+			SALARIO_ACTUAL: row?.SALARIO_ACTUAL ?? undefined,
+			SALARIO_PROPUESTO: row?.SALARIO_PROPUESTO ?? undefined,
+			NOMBRE_MODALIDAD_PROPUESTA: row?.NOMBRE_MODALIDAD_PROPUESTA || undefined,
+			HORARIO_PROPUESTO: row?.HORARIO_PROPUESTO || undefined,
 			HISTORIAL: [],
 		};
 	}

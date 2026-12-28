@@ -754,8 +754,8 @@ export class ScRequisicionPersonalComponent extends CBaseComponent implements On
 			);
 			return;
 		}
-		if (!this.esSolicitanteRequisicion) {
-			this.notifyFx('Solo el solicitante de la requisición puede decidir Aplica / No aplica.', NotifyType.Warning);
+		if (!this.esSolicitanteRequisicion && !this.puedeDecidirCandidatoEnSesion) {
+			this.notifyFx('Solo el solicitante o el jefe de unidad de la requisición puede decidir Aplica / No aplica.', NotifyType.Warning);
 			return;
 		}
 		const actual = `${this.candidatoSeleccionado.ESTADO_DECISION ?? 'PENDIENTE'}`.trim().toUpperCase();

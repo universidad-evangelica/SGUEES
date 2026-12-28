@@ -185,13 +185,13 @@ namespace SGUEES.Controllers
 		}
 
 		// Qué hace: Endpoint para crear el empleado institucional / usuario a partir del movimiento en la bandeja TH.
-		// Cómo lo hace: Inyecta empresa, usuario y estación, y delega a _movimientoPersonalService.ContratarEmpleadoAsync con la política de bandeja TH.
+		// Cómo lo hace: Inyecta empresa, usuario y estación, y delega a ContratarEmpleadoDesdeBandejaTHAsync, que exige pertenecer a Talento Humano o a una unidad hija.
 		[HttpPost("ContratarEmpleado")]
 		[Authorize(Policy = "/sc-bandeja-th|U")]
 		public async Task<IActionResult> ContratarEmpleado([FromBody] SC_MOVIMIENTO_PERSONALParam Data)
 		{
 			Data.CORR_EMPRESA = Empresa();
-			var resultado = await _movimientoPersonalService.ContratarEmpleadoAsync(
+			var resultado = await _movimientoPersonalService.ContratarEmpleadoDesdeBandejaTHAsync(
 				Data,
 				Usuario(),
 				ClientInfoHelper.GetClientStation(HttpContext));

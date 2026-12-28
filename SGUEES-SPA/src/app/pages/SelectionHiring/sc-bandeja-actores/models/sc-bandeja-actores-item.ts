@@ -55,6 +55,15 @@ export interface ScBandejaActoresItem {
 	ULTIMA_ENTREVISTA?: string;
 	MENSAJE_NOTIFICACION?: string;
 	REQUIERE_ATENCION?: boolean;
+	ORIGEN_MOVIMIENTO?: string;
+	FECHA_EFECTIVA?: string;
+	NOMBRE_TIPO_MOVIMIENTO?: string;
+	NOMBRE_UNIDAD_ACTUAL?: string;
+	NOMBRE_PUESTO_ACTUAL?: string;
+	SALARIO_ACTUAL?: number;
+	SALARIO_PROPUESTO?: number;
+	NOMBRE_MODALIDAD_PROPUESTA?: string;
+	HORARIO_PROPUESTO?: string;
 	HISTORIAL?: ScBandejaActoresHistorialItem[];
 }
 
